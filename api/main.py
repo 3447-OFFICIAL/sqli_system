@@ -142,7 +142,11 @@ async def predict_query(req: QueryRequest, db: Session = Depends(get_db), curren
     
     # 3. Security Hardening: Structural Integrity Check (SIC)
     start_time = time.time()
-    sic_result = sic.validate(req.query)
+    # SQL-SemantiGuard is measured without the old rule filter, so it runs without it here too.
+    if isinstance(predictor, SQLiEnsemblePredictor):
+        sic_result = sic.validate(req.query)
+    else:
+        sic_result = {"is_high_risk": False, "reasons": []}
     
     # Pre-inference block if SIC finds high risk (Fast Fail)
     if sic_result["is_high_risk"]:
