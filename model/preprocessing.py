@@ -9,7 +9,7 @@ def clean_query(text: str) -> str:
     sanitizer = SecuritySanitizer()
     return sanitizer.normalize(text)
 
-def extract_features(text: str) -> list[float]:
+def extract_features(text: str, raw: str | None = None) -> list[float]:
     """
     Extract 28 semantic intent features.
     Each feature encodes a specific attack signal — not just character frequency.
@@ -17,6 +17,8 @@ def extract_features(text: str) -> list[float]:
     """
     import re
     t = str(text).lower()
+    # Comments and URL encoding are stripped by clean_query, so those signals come from the raw text.
+    r = t if raw is None else str(raw).lower()
     return [
         # ─── Structural / statistical ──────────────────────────────────────────
         float(len(t)),                                                 # F01: total length
@@ -27,10 +29,10 @@ def extract_features(text: str) -> list[float]:
         float(sum(1 for c in t if not c.isalnum() and c != ' ')),      # F06: special char density
 
         # ─── Comment injection ─────────────────────────────────────────────────
-        float('--' in t),                                              # F07: SQL line comment (--)
-        float('#' in t),                                               # F08: MySQL comment (#)
-        float('/*' in t),                                              # F09: block comment (/*)
-        float('/**/' in t),                                            # F10: inline bypass (/**/)
+        float('--' in r),                                              # F07: SQL line comment (--)
+        float('#' in r),                                               # F08: MySQL comment (#)
+        float('/*' in r),                                              # F09: block comment (/*)
+        float('/**/' in r),                                            # F10: inline bypass (/**/)
 
         # ─── Time-based blind injection ────────────────────────────────────────
         float(bool(re.search(r'sleep\s*\(|pg_sleep|waitfor', t))),       # F11: sleep / wait patterns
@@ -55,7 +57,7 @@ def extract_features(text: str) -> list[float]:
         float(bool(re.search(r'all_users|dba_tables', t))),               # F22: Oracle system tables
 
         # ─── Encoding / obfuscation ────────────────────────────────────────────
-        float(t.count('%27') + t.count('%20')),                        # F23: URL-encoded quote/space
+        float(r.count('%27') + r.count('%20')),                        # F23: URL-encoded quote/space
         float(bool(re.search(r'char\s*\(|chr\s*\(', t))),                # F24: CHAR() obfuscation
         float(bool(re.search(r'0x[0-9a-f]+', t))),                       # F25: hex-encoded payload
 
@@ -67,9 +69,9 @@ def extract_features(text: str) -> list[float]:
         float(bool(re.search(r"'\\\s*(--|#)|admin\s*'", t))),              # F28: auth bypass pattern
     ]
 
-def extract_features_batch(queries: list[str]) -> np.ndarray:
+def extract_features_batch(queries: list[str], raws: list[str] | None = None) -> np.ndarray:
     """Extract features for a batch of queries."""
-    features = [extract_features(q) for q in queries]
+    features = [extract_features(q, raw) for q, raw in zip(queries, queries if raws is None else raws)]
     return np.array(features, dtype=np.float32)
 
 def analyze_payload(text: str):

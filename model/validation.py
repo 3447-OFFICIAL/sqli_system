@@ -26,7 +26,7 @@ class StructuralIntegrityCheck:
             reasons.append("Excessive semicolon chaining")
             
         # 3. Check for obvious Boolean Tautology (even after normalization)
-        if re.search(r'(\d+)\s*=\s*\1', query):
+        if re.search(r'(?<![\w.])(\d+)\s*=\s*\1(?![\w.])', query):
             score += 0.5
             reasons.append("Tautological pattern (e.g. 1=1)")
             
@@ -36,7 +36,7 @@ class StructuralIntegrityCheck:
             reasons.append("Potentially nested or reversed comments")
 
         # 5. Check for common time-based blind markers
-        if any(marker in query.lower() for marker in ["pg_sleep", "waitfor delay", "benchmark"]):
+        if re.search(r'\bpg_sleep\s*\(|\bwaitfor\s+delay\b|\bbenchmark\s*\(', query.lower()):
             score += 0.8
             reasons.append("Exploitative time-delay function detected")
 

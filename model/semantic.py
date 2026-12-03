@@ -43,7 +43,7 @@ class IntentMismatchDetector:
         Distance > Threshold indicates 'Intent Mismatch'.
         """
         if not self.safe_centroids:
-            return 0.5 # Default middle-ground if no baseline exists
+            return 0.0  # no baseline: nothing to mismatch against
             
         distances = [cosine(embedding, centroid) for centroid in self.safe_centroids]
         return min(distances)

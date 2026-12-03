@@ -48,3 +48,7 @@ ENV/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local env and datasets
+.venv/
+data/

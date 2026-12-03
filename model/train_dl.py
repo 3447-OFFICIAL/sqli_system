@@ -10,6 +10,21 @@ from .dataset import load_data, get_train_test_split
 MAX_WORDS = 10000
 MAX_LEN = 200
 
+def build_lstm():
+    model = Sequential([
+        tf.keras.layers.Input(shape=(MAX_LEN,)),
+        Embedding(input_dim=MAX_WORDS, output_dim=32),
+        LSTM(64, return_sequences=True),
+        Dropout(0.2),
+        LSTM(32),
+        Dropout(0.2),
+        Dense(16, activation='relu'),
+        Dense(1, activation='sigmoid')
+    ])
+    
+    model.compile(loss='binary_crossentropy', optimizer='adam', metrics=['accuracy'])
+    return model
+
 def train_and_save_dl_model():
     print("Loading data for DL model...")
     df = load_data()
@@ -33,18 +48,7 @@ def train_and_save_dl_model():
     joblib.dump(tokenizer, os.path.join(model_dir, 'dl_tokenizer.joblib'))
     
     print("Building LSTM model...")
-    model = Sequential([
-        tf.keras.layers.Input(shape=(MAX_LEN,)),
-        Embedding(input_dim=MAX_WORDS, output_dim=32),
-        LSTM(64, return_sequences=True),
-        Dropout(0.2),
-        LSTM(32),
-        Dropout(0.2),
-        Dense(16, activation='relu'),
-        Dense(1, activation='sigmoid')
-    ])
-    
-    model.compile(loss='binary_crossentropy', optimizer='adam', metrics=['accuracy'])
+    model = build_lstm()
     
     print("Training STM model...")
     history = model.fit(

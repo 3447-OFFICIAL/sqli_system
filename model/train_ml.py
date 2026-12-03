@@ -12,14 +12,26 @@ from .dataset import load_data, get_train_test_split
 from .preprocessing import extract_features_batch
 import time
 
+def build_models(seed: int = 42):
+    return {
+        "LogisticRegression": LogisticRegression(max_iter=1000, random_state=seed),
+        "DecisionTree": DecisionTreeClassifier(max_depth=20, random_state=seed),
+        "RandomForest": RandomForestClassifier(n_estimators=100, random_state=seed, n_jobs=-1),
+        "LinearSVC": LinearSVC(C=1.0, max_iter=2000, random_state=seed),
+        "XGBoost": xgb.XGBClassifier(use_label_encoder=False, eval_metric='logloss', random_state=seed, n_jobs=-1),
+        "LightGBM": lgb.LGBMClassifier(random_state=seed, n_jobs=-1)
+    }
+
 def train_and_save_ml_models():
     print("Loading data...")
     df = load_data()
     X_train_text, X_test_text, y_train, y_test = get_train_test_split(df)
     
+    raw_train, raw_test, _, _ = get_train_test_split(df, column='Query')
+    
     print("Extracting handcrafted features...")
-    hc_train = csr_matrix(extract_features_batch(X_train_text))
-    hc_test = csr_matrix(extract_features_batch(X_test_text))
+    hc_train = csr_matrix(extract_features_batch(X_train_text, raw_train))
+    hc_test = csr_matrix(extract_features_batch(X_test_text, raw_test))
     
     print("Fitting TF-IDF vectorizer...")
     tfidf = TfidfVectorizer(
@@ -41,14 +53,7 @@ def train_and_save_ml_models():
     X_train = hstack([tfidf_train, hc_train])
     X_test = hstack([tfidf_test, hc_test])
     
-    models = {
-        "LogisticRegression": LogisticRegression(max_iter=1000, random_state=42),
-        "DecisionTree": DecisionTreeClassifier(max_depth=20, random_state=42),
-        "RandomForest": RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1),
-        "LinearSVC": LinearSVC(C=1.0, max_iter=2000, random_state=42),
-        "XGBoost": xgb.XGBClassifier(use_label_encoder=False, eval_metric='logloss', random_state=42, n_jobs=-1),
-        "LightGBM": lgb.LGBMClassifier(random_state=42, n_jobs=-1)
-    }
+    models = build_models()
     
     metrics = {}
     for name, model in models.items():
