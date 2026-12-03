@@ -1,5 +1,5 @@
 {
-  "rows": 46360,
+  "rows": 47555,
   "by_split_and_category": [
     {
       "split": "test",
@@ -42,6 +42,12 @@
       "eval_set": "main",
       "category": "second_order",
       "n": 675
+    },
+    {
+      "split": "test",
+      "eval_set": "zero_day",
+      "category": "ai_generated",
+      "n": 1195
     },
     {
       "split": "train",
@@ -115,6 +121,7 @@
     "mutation:mysql_comment": 1537,
     "mutation:url": 1520,
     "seclists": 1446,
+    "llm:qwen3-coder:30b": 1195,
     "mutation:case_alternation": 1040,
     "mutation:unicode_fullwidth": 530,
     "mutation:hex_literal": 469,
@@ -124,6 +131,7 @@
   },
   "unique_groups_by_category": {
     "advanced": 7089,
+    "ai_generated": 1195,
     "benign": 16678,
     "classic": 2503,
     "obfuscated": 5951,
@@ -131,11 +139,11 @@
   },
   "median_length_by_label": {
     "0": 75.0,
-    "1": 137.0
+    "1": 133.0
   },
   "starts_with_select_by_label": {
     "0": 0.4113529476101936,
-    "1": 0.2558238939944433
+    "1": 0.2526905599781339
   },
   "shortcut_accuracy_length_and_select": 0.7028412419449326,
   "majority_class_accuracy": 0.6051552431165788

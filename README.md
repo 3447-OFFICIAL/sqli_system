@@ -6,26 +6,28 @@
 [![Tailwind](https://img.shields.io/badge/CSS-Tailwind%20v4-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![ML](https://img.shields.io/badge/ML-Ensemble%20AI-FF6F00?style=for-the-badge&logo=tensorflow&logoColor=white)](https://www.tensorflow.org/)
 
-**Aegis Sentinel** is a state-of-the-art cybersecurity solution engineered to detect and intercept SQL Injection (SQLi) attacks using a sophisticated **Multi-Tier Hybrid Detection Architecture**. It moves beyond traditional signature-based matching to a deep semantic analysis of query intent.
+**Aegis Sentinel** is a research project on detecting SQL injection from the structure and intent of a query rather than from signatures alone.
 
 ---
 
 ## 🏛️ System Architecture
 
-Aegis Sentinel operates on a **Three-Tier Tactical Defense** strategy:
+Two detectors live in this repository. The API uses **SQL-SemantiGuard** when a trained model exists in
+`data/models/semantiguard`, and otherwise the older ensemble.
 
-### 🛡️ Tier 1: Heuristic Firewall (SIC)
-The **Structural Integrity Check (SIC)** layer performs rapid, high-precision structural logic validation. It uses advanced regex and tokenization to identify known attack patterns (Tautologies, Union-based, Time-based) with zero latency, providing a "Fast-Fail" mechanism for obvious threats.
+### SQL-SemantiGuard (`semantiguard/`)
+1. Normalisation (URL / double-URL decoding, Unicode NFKC, comment and null-byte removal).
+2. 19 structural features from the `sqlparse` token stream.
+3. SQL-BERT: `bert-base-uncased` with 847 added tokens, masked-language-model pre-training on 239,343 SQL
+   statements, then 23 intent classes with a 128-d projection.
+4. Per-endpoint Gaussian mixture profiles and Jensen-Shannon intent mismatch.
+5. 12 session / HTTP context features.
+6. LightGBM on the 160 features, blended 0.45 / 0.55 with SQL-BERT.
 
-### 🧠 Tier 2: Statistical Ensemble Engine
-A weighted consensus model combining the strengths of 7 distinct machine learning algorithms:
-*   **XGBoost & LightGBM**: Optimized for high-velocity feature classification.
-*   **Random Forest & Decision Trees**: Robust handling of non-linear semantic features.
-*   **Logistic Regression & Linear SVC**: Statistical baseline for linear probability.
-*   **LSTM (RNN)**: A Deep Learning layer that analyzes queries as sequences to capture long-range dependencies in complex, obfuscated payloads.
+It also runs as an inline MySQL proxy (`python -m semantiguard.proxy`).
 
-### 🔮 Tier 3: Semantic Intent Layer (CodeBERT)
-Utilizing **Transformer-based embeddings** (CodeBERT) and **Intent Mismatch Detection (IMD)**, this experimental layer identifies zero-day threats by comparing the latent semantic intent of a query against an authorized application baseline.
+### Older ensemble (`model/`)
+A rule filter followed by six scikit-learn / boosting classifiers and a character LSTM.
 
 ---
 
@@ -78,14 +80,57 @@ npm run dev
 
 ---
 
-## 📊 Performance Matrix
+## 📊 Measured performance
 
-| Detection Layer | Precision | Latency | Primary Strength |
-| :--- | :--- | :--- | :--- |
-| **Heuristic (SIC)** | 100% | < 1ms | Known Signatures & Structural logic |
-| **ML Ensemble** | 98.4% | ~15ms | Statistical Pattern Recognition |
-| **Semantic (CodeBERT)**| Experimental | ~80ms | Zero-Day & Obfuscation Detection |
-| **Consensus Verdict** | **~99.9%** | **~25ms** | Multi-Layer Hybrid Agreement |
+Test split of this repository's assembled dataset (about 47,500 queries per seed), mean of 5 seeds. Payload
+families are split before any variant is derived, so test payloads have no variants in training.
+
+| System | Accuracy | F1 | False positives | AI-written attacks never trained on |
+|---|---|---|---|---|
+| SQL-SemantiGuard | 99.21 % | 0.9934 | 0.62 % | 95.2 % |
+| SQL-BERT alone | 99.13 % | 0.9927 | 0.60 % | 94.0 % |
+| Older ensemble, retrained | 98.37 % | 0.9863 | 0.58 % | 83.2 % |
+| ModSecurity + OWASP CRS 3.3 | 73.76 % | 0.7953 | 42.76 % | 90.4 % |
+
+* **CSIC 2010** (never trained on; most of its anomalies are not SQL injection): 22.8 % of anomalous requests
+  flagged, 3.3 % of normal ones.
+* **Proxy latency** (RTX 5090 Laptop, one client, one query at a time): median 14.4 ms, p99 23.2 ms per
+  statement. Model scoring alone on CPU: median 16.9 ms.
+
+### Read the numbers with care
+* Removing any single component (intent mismatch, GMM score, context, structural features, SQL pre-training)
+  changes accuracy by less than the variation between seeds. Most of the performance is SQL-BERT.
+* Endpoint traffic and user sessions are **simulated**. These results do not show that behaviour profiling or
+  context features help on real traffic.
+* Intent labels are rule-based weak labels that use the attack / normal label.
+* AI-written attacks were generated locally (`qwen3-coder:30b`) and never executed against a database.
+* ModSecurity's false positives are high partly because much of the normal traffic here is whole SQL
+  statements, which a web firewall is not designed to receive.
+* SQL-BERT reads the first 128 tokens of a statement.
+* A high score here is not a guarantee on your traffic.
+
+---
+
+## 🔬 Reproducing the results
+
+Needs Python 3.11, a CUDA build of PyTorch, Docker, and a SQL injection CSV with columns `Query,Label` at
+`data/SQL_Dataset.csv`. Public payload lists, `bert-base-uncased`, the gretel SQL corpus and CSIC 2010 are
+downloaded into git-ignored folders.
+
+```bash
+python -m semantiguard.data --seed 0     # dataset and its statistics
+python -m semantiguard.llm               # AI-written test attacks (needs Ollama)
+python -m semantiguard.sqlbert mlm       # SQL-BERT pre-training
+docker run -d --name sqli-modsec -p 127.0.0.1:8088:8080 -e BACKEND=http://127.0.0.1:9 owasp/modsecurity-crs:3.3-nginx-alpine-lts
+python -m semantiguard.evaluate --seeds 5
+python -m semantiguard.csic
+python -m semantiguard.novelty
+python -m semantiguard.e2e               # see the file header for the MySQL and Redis containers
+python -m semantiguard.report
+python -m unittest tests.test_defects tests.test_data tests.test_ast tests.test_intent tests.test_behaviour tests.test_proxy
+```
+
+Raw numbers: `results/*.json`.
 
 ---
 
