@@ -5,6 +5,7 @@ Never loads or writes saved_models/. Usage: python eval.py [--seeds 5]
 import argparse
 import json
 import os
+import subprocess
 
 import numpy as np
 import tensorflow as tf
@@ -109,6 +110,8 @@ def main():
     zeros = {name: 0.0 for name in WEIGHTS}
     assert combine(zeros) == 0 and abs(combine(zeros, imd=True) - 0.34 / 1.4) < 1e-9
 
+    # Read before the slow part so the number names the code that was imported.
+    commit = subprocess.check_output(["git", "describe", "--always", "--dirty"], text=True).strip()
     df, data_info = dedupe(load_data(args.data))
     print(data_info, flush=True)
     runs = []
@@ -123,8 +126,8 @@ def main():
     }
     os.makedirs("results", exist_ok=True)
     with open(args.out, "w") as f:
-        json.dump({"data": data_info, "seeds": args.seeds, "split": "70/15/15", "mean_std": summary, "runs": runs},
-                  f, indent=2)
+        json.dump({"commit": commit, "data": data_info, "seeds": args.seeds, "split": "70/15/15",
+                   "mean_std": summary, "runs": runs}, f, indent=2)
 
     print(f"\n{'system':24}{'accuracy %':>16}{'F1':>18}{'AUC':>18}{'FPR %':>14}")
     for system, m in summary.items():
