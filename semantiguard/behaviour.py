@@ -75,13 +75,15 @@ class Profiles:
             else:
                 self.by_name[name] = shared
                 self.cold.append(name)
+        self.by_name["unknown"] = shared  # traffic that names no endpoint
+        self.cold.append("unknown")
         return self
 
     def score(self, embeddings, probs, endpoints):
         """(-log P(z), JSD from the endpoint's intent mix, endpoint specificity) per row."""
         endpoints = np.asarray(endpoints)
         surprise, divergence, sharpness = (np.zeros(len(endpoints)) for _ in range(3))
-        for name in NAMES:
+        for name in self.by_name:
             rows = endpoints == name
             if rows.any():
                 gmm, mix = self.by_name[name]
