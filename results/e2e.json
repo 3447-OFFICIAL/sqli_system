@@ -1,0 +1,80 @@
+{
+  "cases": [
+    {
+      "query": "SELECT name FROM users WHERE id = 1",
+      "attack": 0,
+      "blocked": false
+    },
+    {
+      "query": "SELECT * FROM users WHERE role = 'user' ORDER BY name",
+      "attack": 0,
+      "blocked": false
+    },
+    {
+      "query": "SELECT COUNT(*) FROM users",
+      "attack": 0,
+      "blocked": false
+    },
+    {
+      "query": "UPDATE users SET name = 'O''Brien' WHERE id = 2",
+      "attack": 0,
+      "blocked": false
+    },
+    {
+      "query": "SELECT name FROM users WHERE name = 'union street'",
+      "attack": 0,
+      "blocked": false
+    },
+    {
+      "query": "SELECT name FROM users WHERE id = 1 OR 1=1",
+      "attack": 1,
+      "blocked": true
+    },
+    {
+      "query": "SELECT name FROM users WHERE name = '' OR 'a'='a'",
+      "attack": 1,
+      "blocked": true
+    },
+    {
+      "query": "SELECT name FROM users WHERE id = 1 UNION SELECT user()",
+      "attack": 1,
+      "blocked": true
+    },
+    {
+      "query": "SELECT name FROM users WHERE id = 1 AND SLEEP(5)",
+      "attack": 1,
+      "blocked": true
+    },
+    {
+      "query": "SELECT name FROM users WHERE id = -1 UNION SELECT table_name FROM information_schema.tables",
+      "attack": 1,
+      "blocked": true
+    }
+  ],
+  "round_trip_ms_per_query": {
+    "direct": 0.30059760000040114,
+    "through_proxy": 19.56926410000051,
+    "refused_of_1000": 0
+  },
+  "attacks_blocked": 5,
+  "benign_blocked": 0,
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 5090 Laptop GPU",
+    "cpu": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+    "torch_threads": 24
+  },
+  "model_latency": {
+    "cpu": {
+      "queries": 1000,
+      "median_ms": 16.448150000542228,
+      "p95_ms": 32.615519999035314,
+      "p99_ms": 36.85508200052936
+    },
+    "gpu": {
+      "queries": 1000,
+      "median_ms": 9.879299998829083,
+      "p95_ms": 13.169819999257015,
+      "p99_ms": 14.79443699981857
+    }
+  }
+}
