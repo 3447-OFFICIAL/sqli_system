@@ -56,11 +56,25 @@ async def through_proxy(guard):
                 blocked = "SemantiGuard" in error
                 assert blocked or code == 0, f"{query!r} failed for another reason: {error}"
                 out["cases"].append({"query": query, "attack": label, "blocked": blocked})
+        times, inspect = [], guard.blocks
+
+        async def timed(text):
+            start = time.perf_counter()
+            verdict = await inspect(text)
+            if "session=bench" in text:
+                times.append(1000 * (time.perf_counter() - start))
+            return verdict
+
+        guard.blocks = timed
         batch = "".join(f"/*sg endpoint=lookup session=bench*/ SELECT name FROM users WHERE id = {i};\n"
                         for i in range(1000))
         direct = (await mysql(INSIDE, batch, "127.0.0.1"))[2]
         _, error, proxied = await mysql(LISTEN[1], batch, "host.docker.internal")
         # ponytail: the two paths also differ by the container-to-host hop, so the difference is an upper bound.
+        # What the proxy adds per statement (session store, features, model), timed inside the proxy.
+        out["proxy_inspection"] = {"queries": len(times), "median_ms": float(np.median(times)),
+                                   "p95_ms": float(np.percentile(times, 95)),
+                                   "p99_ms": float(np.percentile(times, 99))}
         out["round_trip_ms_per_query"] = {"direct": direct, "through_proxy": proxied,
                                           "refused_of_1000": error.count("SemantiGuard")}
     out["attacks_blocked"] = sum(c["blocked"] for c in out["cases"] if c["attack"])
