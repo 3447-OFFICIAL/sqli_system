@@ -44,7 +44,17 @@ def startup_event():
     global predictor
     init_db()
     try:
+        from . import semantic_predictor
+
+        if semantic_predictor.available():
+            predictor = semantic_predictor.SemanticPredictor()
+            print("Detector: SQL-SemantiGuard")
+            return
+    except Exception as e:
+        print(f"Warning: SQL-SemantiGuard failed to load, using the older ensemble. {e}")
+    try:
         predictor = SQLiEnsemblePredictor()
+        print("Detector: older ensemble")
     except Exception as e:
         print(f"Warning: Predictor failed to load on startup. {e}")
 
@@ -154,7 +164,10 @@ async def predict_query(req: QueryRequest, db: Session = Depends(get_db), curren
         }
     else:
         # Proceed to AI Ensemble but pass reasons as insights if any
-        result = predictor.predict(req.query)
+        if isinstance(predictor, SQLiEnsemblePredictor):
+            result = predictor.predict(req.query)
+        else:  # session = the authenticated user; req.source_ip is client-supplied
+            result = predictor.predict(req.query, session=current_user["username"], endpoint=req.endpoint)
         if sic_result["reasons"]:
              result["keywords"].extend(sic_result["reasons"])
              result["risk_level"] = "High" # Escalate if SIC had minor concerns

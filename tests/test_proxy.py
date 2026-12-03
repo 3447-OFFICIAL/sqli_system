@@ -39,8 +39,19 @@ class ProxyRules(unittest.TestCase):
         now[0] = 11
         self.assertTrue(breaker.allows())
 
-    def test_failing_model_falls_back_to_rules_not_to_allow_all(self):
+    def test_client_cannot_switch_on_what_the_proxy_cannot_read(self):
+        plain = struct.pack("<I", 0x0200 | 0x8000) + bytes(28)
+        self.assertTrue(proxy.client_acceptable(plain))
+        for flag in (proxy.SSL, proxy.COMPRESS, proxy.ZSTD, proxy.QUERY_ATTRIBUTES):
+            self.assertFalse(proxy.client_acceptable(struct.pack("<I", 0x0200 | flag) + bytes(28)))
+
+    def test_failing_model_refuses_by_default(self):
         guard = proxy.Guard(Broken())
+        self.assertEqual(asyncio.run(guard.blocks("select 1")), (True, "model unavailable"))
+        self.assertEqual(asyncio.run(guard.blocks("x" * 70000)), (True, "size limit"))
+
+    def test_rules_fallback_is_opt_in(self):
+        guard = proxy.Guard(Broken(), on_failure="rules")
         self.assertEqual(asyncio.run(guard.blocks("1' union select password from users")), (True, "rules"))
         self.assertEqual(asyncio.run(guard.blocks("select name from users where id = 5")), (False, "rules"))
 
