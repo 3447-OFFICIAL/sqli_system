@@ -52,3 +52,6 @@ Thumbs.db
 # Local env and datasets
 .venv/
 data/
+
+# per-query scores contain third-party payload text
+results/semantiguard_scores_seed0.csv
