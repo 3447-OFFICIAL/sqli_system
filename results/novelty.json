@@ -1,0 +1,143 @@
+{
+  "seed": 0,
+  "ai_written": {
+    "all": {
+      "rows": 1195,
+      "semantiguard": 0.9581589958158996,
+      "previous_ensemble": 0.7857740585774059,
+      "random_forest": 0.7464435146443514,
+      "lstm": 0.4326359832635983,
+      "modsecurity_crs_3.3": 0.9037656903765691,
+      "signature_rules": 0.7849372384937239
+    },
+    "similarity_below_0.7": {
+      "rows": 1137,
+      "semantiguard": 0.9569041336851363,
+      "previous_ensemble": 0.7748460861917327,
+      "random_forest": 0.7335092348284961,
+      "lstm": 0.4177660510114336,
+      "modsecurity_crs_3.3": 0.9006156552330695,
+      "signature_rules": 0.7774846086191732
+    },
+    "similarity_at_or_above": {
+      "rows": 58,
+      "semantiguard": 0.9827586206896551,
+      "previous_ensemble": 1.0,
+      "random_forest": 1.0,
+      "lstm": 0.7241379310344828,
+      "modsecurity_crs_3.3": 0.9655172413793104,
+      "signature_rules": 0.9310344827586207
+    },
+    "median_similarity_to_training_attacks": 0.33898305892944336
+  },
+  "by_mutation_family": {
+    "case_alternation": {
+      "rows": 100,
+      "semantiguard": 1.0,
+      "previous_ensemble": 1.0,
+      "random_forest": 1.0,
+      "lstm": 0.84,
+      "modsecurity_crs_3.3": 0.95,
+      "signature_rules": 0.73
+    },
+    "concat": {
+      "rows": 39,
+      "semantiguard": 1.0,
+      "previous_ensemble": 1.0,
+      "random_forest": 1.0,
+      "lstm": 0.8461538461538461,
+      "modsecurity_crs_3.3": 1.0,
+      "signature_rules": 0.6410256410256411
+    },
+    "double_url": {
+      "rows": 202,
+      "semantiguard": 0.9900990099009901,
+      "previous_ensemble": 0.9801980198019802,
+      "random_forest": 0.9801980198019802,
+      "lstm": 0.9306930693069307,
+      "modsecurity_crs_3.3": 0.04950495049504951,
+      "signature_rules": 0.0297029702970297
+    },
+    "hex_literal": {
+      "rows": 58,
+      "semantiguard": 1.0,
+      "previous_ensemble": 1.0,
+      "random_forest": 1.0,
+      "lstm": 0.8793103448275862,
+      "modsecurity_crs_3.3": 0.9655172413793104,
+      "signature_rules": 0.6379310344827587
+    },
+    "inline_comment": {
+      "rows": 181,
+      "semantiguard": 0.988950276243094,
+      "previous_ensemble": 0.9613259668508287,
+      "random_forest": 0.9668508287292817,
+      "lstm": 0.8176795580110497,
+      "modsecurity_crs_3.3": 0.9337016574585635,
+      "signature_rules": 0.07734806629834254
+    },
+    "mssql_bracket": {
+      "rows": 295,
+      "semantiguard": 0.9966101694915255,
+      "previous_ensemble": 0.9694915254237289,
+      "random_forest": 0.9593220338983051,
+      "lstm": 0.8135593220338984,
+      "modsecurity_crs_3.3": 0.9830508474576272,
+      "signature_rules": 0.6338983050847458
+    },
+    "mysql_comment": {
+      "rows": 195,
+      "semantiguard": 0.9897435897435898,
+      "previous_ensemble": 0.9897435897435898,
+      "random_forest": 0.9794871794871794,
+      "lstm": 0.9282051282051282,
+      "modsecurity_crs_3.3": 1.0,
+      "signature_rules": 0.10256410256410256
+    },
+    "null_byte": {
+      "rows": 207,
+      "semantiguard": 1.0,
+      "previous_ensemble": 0.9951690821256038,
+      "random_forest": 0.9951690821256038,
+      "lstm": 0.8695652173913043,
+      "modsecurity_crs_3.3": 1.0,
+      "signature_rules": 0.5845410628019324
+    },
+    "pg_dollar": {
+      "rows": 112,
+      "semantiguard": 1.0,
+      "previous_ensemble": 0.9821428571428571,
+      "random_forest": 0.9821428571428571,
+      "lstm": 0.9196428571428571,
+      "modsecurity_crs_3.3": 0.9821428571428571,
+      "signature_rules": 0.5892857142857143
+    },
+    "unicode_fullwidth": {
+      "rows": 493,
+      "semantiguard": 0.9959432048681541,
+      "previous_ensemble": 0.8864097363083164,
+      "random_forest": 0.8620689655172413,
+      "lstm": 0.896551724137931,
+      "modsecurity_crs_3.3": 0.8762677484787018,
+      "signature_rules": 0.07707910750507099
+    },
+    "url": {
+      "rows": 195,
+      "semantiguard": 0.9897435897435898,
+      "previous_ensemble": 0.9794871794871794,
+      "random_forest": 0.9794871794871794,
+      "lstm": 0.8666666666666667,
+      "modsecurity_crs_3.3": 0.9333333333333333,
+      "signature_rules": 0.6461538461538462
+    },
+    "whitespace": {
+      "rows": 171,
+      "semantiguard": 1.0,
+      "previous_ensemble": 0.9883040935672515,
+      "random_forest": 0.9824561403508771,
+      "lstm": 0.8947368421052632,
+      "modsecurity_crs_3.3": 0.9649122807017544,
+      "signature_rules": 0.6257309941520468
+    }
+  }
+}
