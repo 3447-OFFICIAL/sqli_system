@@ -42,8 +42,12 @@ class ProxyRules(unittest.TestCase):
     def test_client_cannot_switch_on_what_the_proxy_cannot_read(self):
         plain = struct.pack("<I", 0x0200 | 0x8000) + bytes(28)
         self.assertTrue(proxy.client_acceptable(plain))
-        for flag in (proxy.SSL, proxy.COMPRESS, proxy.ZSTD, proxy.QUERY_ATTRIBUTES):
+        for flag in (proxy.SSL, proxy.COMPRESS, proxy.ZSTD):
             self.assertFalse(proxy.client_acceptable(struct.pack("<I", 0x0200 | flag) + bytes(28)))
+
+    def test_query_attribute_claim_is_withdrawn_before_the_server_sees_it(self):
+        packet = struct.pack("<I", 0x0200 | proxy.QUERY_ATTRIBUTES) + b"rest"
+        self.assertEqual(proxy.restrict_client(packet), struct.pack("<I", 0x0200) + b"rest")
 
     def test_failing_model_refuses_by_default(self):
         guard = proxy.Guard(Broken())
