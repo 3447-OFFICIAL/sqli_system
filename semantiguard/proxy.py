@@ -7,9 +7,11 @@ A database-port proxy sees SQL only. For endpoint and session features the appli
 Only a tag at the very start is read, so text injected later in a statement cannot forge one. Untagged
 queries use the all-traffic profile.
 
-Limits: TLS and compression are switched off between client and proxy (run it next to the application), and a
-statement of 16 MB or more is refused. If the model is slow or failing, the circuit breaker falls back to
-signature rules instead of letting everything through.
+Limits: TLS and compression are not supported between client and proxy (run it next to the application); a
+client that asks for them anyway is disconnected, and statements over 64 KB are refused. If the model is slow
+or failing, statements are REFUSED: load must not be able to push traffic onto a weaker check. With
+--on-failure rules the circuit breaker falls back to signature rules instead, trading safety for availability.
+SQL-BERT reads only the first 128 tokens of a statement; later text reaches the structural features only.
 """
 import argparse
 import asyncio
@@ -30,7 +32,8 @@ from .evaluate import MODEL_DIR, signature_scores
 log = logging.getLogger("semantiguard.proxy")
 SSL, COMPRESS, ZSTD, QUERY_ATTRIBUTES = 0x0800, 0x20, 1 << 26, 1 << 27
 INSPECTED = (0x03, 0x16)  # COM_QUERY, COM_STMT_PREPARE
-MAX_PACKET = 0xFFFFFF
+MAX_STATEMENT = 64 * 1024
+UNREADABLE = SSL | COMPRESS | ZSTD | QUERY_ATTRIBUTES
 TAG = re.compile(r"^\s*/\*sg\s+(.*?)\*/\s*", re.DOTALL)
 
 
@@ -48,11 +51,16 @@ def restrict_greeting(payload: bytes) -> bytes:
     low = payload.index(b"\x00", 1) + 1 + 4 + 8 + 1
     high = low + 2 + 1 + 2
     flags = struct.unpack_from("<H", payload, low)[0] | struct.unpack_from("<H", payload, high)[0] << 16
-    flags &= ~(SSL | COMPRESS | ZSTD | QUERY_ATTRIBUTES)
+    flags &= ~UNREADABLE
     out = bytearray(payload)
     struct.pack_into("<H", out, low, flags & 0xFFFF)
     struct.pack_into("<H", out, high, flags >> 16)
     return bytes(out)
+
+
+def client_acceptable(payload: bytes) -> bool:
+    """The client's handshake response (or SSLRequest) must not switch on anything the proxy cannot read."""
+    return len(payload) >= 4 and not struct.unpack_from("<I", payload)[0] & UNREADABLE
 
 
 def error_packet(sequence, message):
@@ -96,8 +104,9 @@ def rules_verdict(query):
 
 
 class Guard:
-    def __init__(self, detector, sessions=None, timeout=0.5, threshold=0.5):
+    def __init__(self, detector, sessions=None, timeout=0.5, threshold=0.5, on_failure="block"):
         self.detector, self.timeout, self.threshold = detector, timeout, threshold
+        self.on_failure = on_failure
         self.tracker = ContextTracker(detector.length_stats if detector else None, sessions=sessions)
         self.breaker = CircuitBreaker()
         self.worker = ThreadPoolExecutor(1)  # one inference at a time
@@ -114,6 +123,8 @@ class Guard:
 
     async def blocks(self, text):
         """(blocked, who decided)"""
+        if len(text) > MAX_STATEMENT:
+            return True, "size limit"
         if self.breaker.allows():
             try:
                 loop = asyncio.get_running_loop()
@@ -127,8 +138,10 @@ class Guard:
                 return p > self.threshold, "model"
             except Exception:
                 self.breaker.failure()
-                log.warning("model unavailable, using rules", exc_info=True)
-        return rules_verdict(read_tag(text)[1]), "rules"
+                log.error("model unavailable", exc_info=True)
+        if self.on_failure == "rules":
+            return rules_verdict(read_tag(text)[1]), "rules"
+        return True, "model unavailable"
 
 
 async def read_packet(reader):
@@ -150,10 +163,17 @@ async def serve(guard, listen, server):
                     await client_writer.drain()
 
             async def to_server():
+                header, body = await read_packet(client_reader)
+                if not client_acceptable(body):
+                    client_writer.write(error_packet(header[3] + 1, "SemantiGuard: disable TLS and compression"))
+                    await client_writer.drain()
+                    return
+                server_writer.write(header + body)
                 while True:
                     header, body = await read_packet(client_reader)
-                    if len(body) == MAX_PACKET:
-                        client_writer.write(error_packet(header[3] + 1, "SemantiGuard: statement too large"))
+                    if len(body) > MAX_STATEMENT:  # never buffer or forward what will not be inspected
+                        client_writer.write(error_packet(1, "SemantiGuard: statement too large"))
+                        await client_writer.drain()
                         return
                     if header[3] == 0 and body[:1] and body[0] in INSPECTED:
                         blocked, by = await guard.blocks(body[1:].decode("utf-8", "replace"))
@@ -192,7 +212,7 @@ async def main(args):
 
     detector = Detector.load(args.model)
     sessions = RedisSessions(args.redis) if args.redis else None
-    guard = Guard(detector, sessions, args.timeout)
+    guard = Guard(detector, sessions, args.timeout, on_failure=args.on_failure)
     guard.probability("select 1")  # warm up before accepting traffic
     server = await serve(guard, address(args.listen), address(args.server))
     log.info("listening on %s, forwarding to %s", args.listen, args.server)
@@ -207,5 +227,6 @@ if __name__ == "__main__":
     parser.add_argument("--redis")
     parser.add_argument("--model", default=MODEL_DIR)
     parser.add_argument("--timeout", type=float, default=0.5)
+    parser.add_argument("--on-failure", choices=["block", "rules"], default="block")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     asyncio.run(main(parser.parse_args()))

@@ -48,6 +48,17 @@ class Detector:
         p_lgbm = self.lgbm.predict_proba(x)[:, 1]
         return fuse(p_lgbm, p_bert, mismatch, sharpness, PAPER_LGBM_WEIGHT, self.alpha)
 
+    def explain(self, query, endpoint, context):
+        """One query: the final probability and the parts behind it."""
+        x, p_bert, mismatch, sharpness = design_matrix(self.model, self.tokenizer, self.profiles, [query],
+                                                       [endpoint], context[None, :])
+        p_lgbm = self.lgbm.predict_proba(x)[:, 1]
+        p = fuse(p_lgbm, p_bert, mismatch, sharpness, PAPER_LGBM_WEIGHT, self.alpha)
+        probs, _ = sqlbert.encode(self.model, self.tokenizer, [normalize(query)])
+        return {"probability": float(p[0]), "lightgbm": float(p_lgbm[0]), "sqlbert": float(p_bert[0]),
+                "intent_mismatch": float(mismatch[0]), "intents": dict(zip(sqlbert.INTENTS, probs[0].tolist())),
+                "comment_ratio": float(x[0, 18])}
+
     def save(self, folder):
         os.makedirs(folder, exist_ok=True)
         self.model.encoder.save_pretrained(os.path.join(folder, "encoder"))
