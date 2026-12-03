@@ -27,9 +27,9 @@ def load_data(filepath: str = None):
     df = df[df['cleaned_query'].str.len() > 0].reset_index(drop=True)
     return df
 
-def get_train_test_split(df: pd.DataFrame, test_size: float = 0.2, random_state: int = 42):
+def get_train_test_split(df: pd.DataFrame, test_size: float = 0.2, random_state: int = 42, column: str = 'cleaned_query'):
     """Split data into training and testing sets."""
-    X = df['cleaned_query'].to_numpy()
+    X = df[column].to_numpy()
     y = df['Label'].to_numpy()
     
     X_train, X_test, y_train, y_test = train_test_split(

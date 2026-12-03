@@ -13,6 +13,15 @@ from .preprocessing import extract_features_batch, clean_query, analyze_payload,
 from .semantic import CodeBERTSemanticEncoder, IntentMismatchDetector
 
 MAX_LEN = 200
+WEIGHTS = {
+    "logisticregression": 0.1,
+    "decisiontree": 0.1,
+    "randomforest": 0.2,
+    "linearsvc": 0.1,
+    "xgboost": 0.2,
+    "lightgbm": 0.1,
+    "lstm": 0.2
+}
 
 class SQLiEnsemblePredictor:
     def __init__(self, model_dir=None):
@@ -32,15 +41,7 @@ class SQLiEnsemblePredictor:
         self.imd = None
         
         self._load_models()
-        self.weights = {
-            "logisticregression": 0.1,
-            "decisiontree": 0.1,
-            "randomforest": 0.2,
-            "linearsvc": 0.1,
-            "xgboost": 0.2,
-            "lightgbm": 0.1,
-            "lstm": 0.2
-        }
+        self.weights = WEIGHTS
 
     def _load_models(self):
         try:
@@ -81,7 +82,7 @@ class SQLiEnsemblePredictor:
         cleaned = clean_query(raw_query)
         
         # Prepare ML features
-        hc_feats = csr_matrix(extract_features_batch([cleaned]))
+        hc_feats = csr_matrix(extract_features_batch([cleaned], [raw_query]))
         tfidf_feats = self.tfidf.transform([cleaned])
         X_ml = hstack([tfidf_feats, hc_feats])
         
