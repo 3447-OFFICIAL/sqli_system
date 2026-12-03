@@ -33,7 +33,8 @@ log = logging.getLogger("semantiguard.proxy")
 SSL, COMPRESS, ZSTD, QUERY_ATTRIBUTES = 0x0800, 0x20, 1 << 26, 1 << 27
 INSPECTED = (0x03, 0x16)  # COM_QUERY, COM_STMT_PREPARE
 MAX_STATEMENT = 64 * 1024
-UNREADABLE = SSL | COMPRESS | ZSTD | QUERY_ATTRIBUTES
+UNREADABLE = SSL | COMPRESS | ZSTD
+HIDDEN = UNREADABLE | QUERY_ATTRIBUTES  # not offered to clients
 TAG = re.compile(r"^\s*/\*sg\s+(.*?)\*/\s*", re.DOTALL)
 
 
@@ -51,7 +52,7 @@ def restrict_greeting(payload: bytes) -> bytes:
     low = payload.index(b"\x00", 1) + 1 + 4 + 8 + 1
     high = low + 2 + 1 + 2
     flags = struct.unpack_from("<H", payload, low)[0] | struct.unpack_from("<H", payload, high)[0] << 16
-    flags &= ~UNREADABLE
+    flags &= ~HIDDEN
     out = bytearray(payload)
     struct.pack_into("<H", out, low, flags & 0xFFFF)
     struct.pack_into("<H", out, high, flags >> 16)
@@ -61,6 +62,13 @@ def restrict_greeting(payload: bytes) -> bytes:
 def client_acceptable(payload: bytes) -> bool:
     """The client's handshake response (or SSLRequest) must not switch on anything the proxy cannot read."""
     return len(payload) >= 4 and not struct.unpack_from("<I", payload)[0] & UNREADABLE
+
+
+def restrict_client(payload: bytes) -> bytes:
+    """MySQL 8 clients claim query attributes even when not offered, yet send plain queries then. Clearing the
+    claim makes the server read each packet exactly as the proxy inspected it."""
+    flags = struct.unpack_from("<I", payload)[0] & ~QUERY_ATTRIBUTES
+    return struct.pack("<I", flags) + payload[4:]
 
 
 def error_packet(sequence, message):
@@ -168,7 +176,7 @@ async def serve(guard, listen, server):
                     client_writer.write(error_packet(header[3] + 1, "SemantiGuard: disable TLS and compression"))
                     await client_writer.drain()
                     return
-                server_writer.write(header + body)
+                server_writer.write(header + restrict_client(body))
                 while True:
                     header, body = await read_packet(client_reader)
                     if len(body) > MAX_STATEMENT:  # never buffer or forward what will not be inspected
