@@ -15,9 +15,11 @@ RUN apt-get update && apt-get install -y \
     build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-# Python dependencies
+# Python dependencies. CPU-only torch unless told otherwise: the default Linux wheel adds several GB of CUDA.
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cpu
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir torch --index-url "$TORCH_INDEX" \
+    && pip install --no-cache-dir -r requirements.txt
 
 # Copy backend code
 COPY . /app/
