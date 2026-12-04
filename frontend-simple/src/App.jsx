@@ -139,7 +139,7 @@ const App = () => {
       setToken(localStorage.getItem('aegis_token'));
       addTermLog(`Operator '${username}' authorized successfully.`);
     } catch (err) {
-      alert("Invalid Credentials");
+      alert(err.response ? "Invalid Credentials" : "Cannot reach the API. Is the backend running?");
     }
   };
 
@@ -209,7 +209,7 @@ const App = () => {
           <div className="glass p-3 rounded-lg border-l-4 border-cyber-accent text-[9px] font-mono text-cyber-accent">
             ACTIVE MONITORING: {wsStatus}
           </div>
-          <button className="w-full py-2 bg-cyber-accent/10 border border-cyber-accent/30 text-[9px] text-cyber-accent rounded mt-4">Terminate Session</button>
+          <button onClick={() => { localStorage.removeItem('aegis_token'); setToken(null); }} className="w-full py-2 bg-cyber-accent/10 border border-cyber-accent/30 text-[9px] text-cyber-accent rounded mt-4">Terminate Session</button>
         </aside>
 
         {/* Main Content */}
@@ -233,7 +233,8 @@ const App = () => {
 
           <div className="col-span-4 glass p-5 rounded-xl">
              <h4 className="text-xs font-bold mb-4">Sentinel Assessment</h4>
-             <Gauge value={loading ? 45 : (result ? result.confidence * 100 : 0)} color={result?.prediction === 1 ? "#ff3131" : "#00ff9d"} />
+             {/* confidence is for the verdict given, so a safe verdict's threat probability is its complement */}
+             <Gauge value={loading ? 45 : (result ? 100 * (result.prediction === 1 ? result.confidence : 1 - result.confidence) : 0)} color={result?.prediction === 1 ? "#ff3131" : "#00ff9d"} />
              <div className="mt-4 text-center">
                 <span className={`text-xs font-black px-3 py-1 rounded ${result?.prediction === 1 ? 'bg-cyber-red/20 text-cyber-red' : 'bg-cyber-green/20 text-cyber-green'}`}>
                    {loading ? "ANALYZING..." : (result?.prediction === 1 ? "🚨 THREAT DETECTED" : "✅ CLEAR CHANNEL")}

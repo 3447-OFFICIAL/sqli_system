@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const API_BASE = 'http://localhost:8000';
+// Set VITE_API_BASE (e.g. in .env.local) when port 8000 is taken.
+const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
 
 const api = axios.create({
   baseURL: API_BASE,
@@ -37,4 +38,4 @@ export const getLogs = async (limit = 20) => {
   return response.data;
 };
 
-export const WS_URL = 'ws://localhost:8000/ws/alerts';
+export const WS_URL = `${API_BASE.replace(/^http/, 'ws')}/ws/alerts`;
