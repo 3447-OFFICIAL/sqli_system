@@ -1,0 +1,187 @@
+{
+  "dataset": {
+    "statements_logged": {
+      "wordpress": 70269,
+      "attack": 1207,
+      "unsafe_page_not_attacks": 1866
+    },
+    "distinct": {
+      "0": 14112,
+      "1": 1195
+    },
+    "removed_as_in_training_data": 0,
+    "balanced_per_class": 1195,
+    "distinct_shapes": {
+      "0": 600,
+      "1": 912
+    },
+    "templates_attacked": 24
+  },
+  "threshold": 0.5,
+  "rows": 2390,
+  "sqlmap_values_containment_median": 0.5135135054588318,
+  "sqlmap_values_containment_below_0.7": 0.8108786610878661,
+  "systems": {
+    "semantiguard_seed0_frozen": {
+      "balanced": {
+        "accuracy": 0.7891213389121339,
+        "f1": 0.799203187250996,
+        "auc": 0.8308149367132929,
+        "fpr": 0.2610878661087866
+      },
+      "one_per_shape": {
+        "accuracy": 0.746031746031746,
+        "f1": 0.7926565874730022,
+        "auc": 0.7950118786549708,
+        "fpr": 0.3433333333333333
+      },
+      "detected": 0.8393305439330544,
+      "fpr_all_distinct_benign": 0.25651927437641725,
+      "fpr_weighted_by_executions": 0.17164041042280379,
+      "fpr_mean_over_shapes": 0.4059444550531147,
+      "fpr_shapes_not_in_wordpress": 0.25651927437641725,
+      "fpr_by_verb": {
+        "SELECT": {
+          "statements": 10153,
+          "fpr": 0.22288978627006795
+        },
+        "INSERT": {
+          "statements": 1324,
+          "fpr": 0.2515105740181269
+        },
+        "UPDATE": {
+          "statements": 1266,
+          "fpr": 0.8009478672985783
+        },
+        "DELETE": {
+          "statements": 1332,
+          "fpr": 0.006006006006006006
+        }
+      },
+      "detected_ai_written_executed": 0.851063829787234,
+      "detected_sqlmap_containment_below_0.7": 0.8369453044375645
+    },
+    "signature_rules": {
+      "balanced": {
+        "accuracy": 0.6803347280334728,
+        "f1": 0.6187624750499002,
+        "auc": 0.6803347280334728,
+        "fpr": 0.1581589958158996
+      },
+      "one_per_shape": {
+        "accuracy": 0.628968253968254,
+        "f1": 0.600711743772242,
+        "auc": 0.6721929824561405,
+        "fpr": 0.11833333333333333
+      },
+      "detected": 0.5188284518828452,
+      "fpr_all_distinct_benign": 0.17566609977324263,
+      "fpr_weighted_by_executions": 0.25386728144701076,
+      "fpr_mean_over_shapes": 0.2087997430083412,
+      "fpr_shapes_not_in_wordpress": 0.17566609977324263,
+      "fpr_by_verb": {
+        "SELECT": {
+          "statements": 10153,
+          "fpr": 0.16822614005712597
+        },
+        "INSERT": {
+          "statements": 1324,
+          "fpr": 0.03625377643504532
+        },
+        "UPDATE": {
+          "statements": 1266,
+          "fpr": 0.5576619273301737
+        },
+        "DELETE": {
+          "statements": 1332,
+          "fpr": 0.012762762762762763
+        }
+      },
+      "detected_ai_written_executed": 0.9680851063829787,
+      "detected_sqlmap_containment_below_0.7": 0.542827657378741
+    },
+    "length_and_select_shortcut": {
+      "balanced": {
+        "accuracy": 0.5753138075313807,
+        "f1": 0.7019089574155654,
+        "auc": 0.7979244060853276,
+        "fpr": 0.8493723849372385
+      },
+      "one_per_shape": {
+        "accuracy": 0.6375661375661376,
+        "f1": 0.7689713322091062,
+        "auc": 0.7442297149122807,
+        "fpr": 0.9133333333333333
+      },
+      "detected": 1.0,
+      "fpr_all_distinct_benign": 0.8750708616780045,
+      "fpr_weighted_by_executions": 0.9049652051402468,
+      "fpr_mean_over_shapes": 0.9008689499635173,
+      "fpr_shapes_not_in_wordpress": 0.8750708616780045,
+      "fpr_by_verb": {
+        "SELECT": {
+          "statements": 10153,
+          "fpr": 1.0
+        },
+        "INSERT": {
+          "statements": 1324,
+          "fpr": 0.6155589123867069
+        },
+        "UPDATE": {
+          "statements": 1266,
+          "fpr": 0.8783570300157978
+        },
+        "DELETE": {
+          "statements": 1332,
+          "fpr": 0.2012012012012012
+        }
+      },
+      "detected_ai_written_executed": 1.0,
+      "detected_sqlmap_containment_below_0.7": 1.0
+    },
+    "semantiguard_retrained_on_wordpress": {
+      "balanced": {
+        "accuracy": 0.8104602510460251,
+        "f1": 0.7704004054738977,
+        "auc": 0.9270565991491746,
+        "fpr": 0.01506276150627615
+      },
+      "one_per_shape": {
+        "accuracy": 0.7698412698412699,
+        "f1": 0.7667560321715817,
+        "auc": 0.9123866959064326,
+        "fpr": 0.013333333333333334
+      },
+      "detected": 0.6359832635983264,
+      "fpr_all_distinct_benign": 0.015731292517006803,
+      "fpr_weighted_by_executions": 0.0032446740383383853,
+      "fpr_mean_over_shapes": 0.018019863464873952,
+      "fpr_shapes_not_in_wordpress": 0.015731292517006803,
+      "fpr_by_verb": {
+        "SELECT": {
+          "statements": 10153,
+          "fpr": 0.00462917364325815
+        },
+        "INSERT": {
+          "statements": 1324,
+          "fpr": 0.028700906344410877
+        },
+        "UPDATE": {
+          "statements": 1266,
+          "fpr": 0.10742496050552923
+        },
+        "DELETE": {
+          "statements": 1332,
+          "fpr": 0.0
+        }
+      },
+      "detected_ai_written_executed": 0.6595744680851063,
+      "detected_sqlmap_containment_below_0.7": 0.6697626418988648
+    }
+  },
+  "benign_distinct": 14112,
+  "benign_executions": 70269,
+  "benign_shapes": 1065,
+  "benign_statements_with_a_wordpress_shape": 0,
+  "ai_written_executed": 94
+}
