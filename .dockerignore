@@ -1,0 +1,14 @@
+# keep local environments, datasets, secrets and logs out of the image
+.git
+.venv
+venv
+data
+docs
+.claude
+**/node_modules
+**/__pycache__
+frontend-simple/dist
+**/*.local
+.env*
+*.log
+*.db
