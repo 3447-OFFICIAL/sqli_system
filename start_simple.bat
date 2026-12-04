@@ -10,17 +10,19 @@ echo [!] INITIALIZING SYSTEM CORE...
 echo.
 
 :: Check for Virtual Environment
-if not exist "venv\Scripts\python.exe" (
-    echo [ERROR] Virtual environment not found at .\venv
-    echo [ACTION] Please run: python -m venv venv
-    echo [ACTION] Then run: .\venv\Scripts\pip install -r requirements.txt
+set "VENV=venv"
+if exist ".venv\Scripts\python.exe" set "VENV=.venv"
+if not exist "%VENV%\Scripts\python.exe" (
+    echo [ERROR] Virtual environment not found at .\venv or .\.venv
+    echo [ACTION] Please run: python -m venv .venv
+    echo [ACTION] Then run: .\.venv\Scripts\pip install -r requirements.txt
     pause
     exit /b
 )
 
 :: Launch FastAPI Backend
 echo [1/2] Deploying Backend API Gateway (Port 8000)...
-start "Aegis API" cmd /k ".\venv\Scripts\python.exe -m uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload"
+start "Aegis API" cmd /k ".\%VENV%\Scripts\python.exe -m uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload"
 
 :: Check for Node Modules in Frontend
 if not exist "frontend-simple\node_modules" (
