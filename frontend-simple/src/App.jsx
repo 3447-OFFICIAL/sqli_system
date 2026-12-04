@@ -58,6 +58,7 @@ const RadarPanel = ({ data }) => {
         <RadarChart cx="50%" cy="50%" outerRadius="80%" data={radarData}>
           <PolarGrid stroke="rgba(100,255,218,0.1)" />
           <PolarAngleAxis dataKey="subject" tick={{ fill: '#8892b0', fontSize: 10 }} />
+          <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
           <Radar
             name="Threat"
             dataKey="A"
