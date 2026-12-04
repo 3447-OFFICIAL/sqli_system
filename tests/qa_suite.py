@@ -1,8 +1,11 @@
-import requests
 import json
+import os
+import sys
 import time
 
-BASE_URL = "http://localhost:8000"
+import requests
+
+BASE_URL = os.getenv("BASE_URL", "http://localhost:8000")
 
 # --- QA SUITE DATASET ---
 # Format: (Payload, Expected_Is_Malicious)
@@ -33,12 +36,9 @@ def run_qa_suite():
     print("      AEGIS SENTINEL: QA & ACCURACY SUITE")
     print("="*60)
     
-    try:
-        token_res = requests.post(f"{BASE_URL}/token", data={"username": "admin", "password": "admin123"})
-        token = token_res.json().get("access_token")
-    except Exception as e:
-        print(f"Failed to get token: {e}")
-        return
+    token_res = requests.post(f"{BASE_URL}/token", data={"username": "admin", "password": "admin123"}, timeout=60)
+    token_res.raise_for_status()
+    token = token_res.json()["access_token"]
 
     headers = {"Authorization": f"Bearer {token}"}
     
@@ -55,7 +55,7 @@ def run_qa_suite():
         }
         
         try:
-            res = requests.post(f"{BASE_URL}/predict", json=data, headers=headers)
+            res = requests.post(f"{BASE_URL}/predict", json=data, headers=headers, timeout=120)
             if res.status_code == 200:
                 pred_data = res.json()
                 is_predicted_malicious = pred_data['prediction'] == 1
@@ -95,6 +95,11 @@ def run_qa_suite():
     # Save results to a json file to be read by the agent
     with open('qa_results.json', 'w') as f:
         json.dump(metrics, f)
+
+    # fails when the service does not answer; detection quality on these few cases is reported, not judged
+    answered = sum(metrics[k] for k in ("TP", "TN", "FP", "FN"))
+    if answered < metrics["Total"]:
+        sys.exit(f"{metrics['Total'] - answered} requests were not answered")
 
 if __name__ == "__main__":
     run_qa_suite()

@@ -1,0 +1,14 @@
+services:
+  api:
+    build: .
+    ports:
+      # reachable from this machine only; put a reverse proxy in front to publish it
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    environment:
+      - SECRET_KEY # passed through when set in the shell or .env
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 600s # the older ensemble downloads its encoder on first start

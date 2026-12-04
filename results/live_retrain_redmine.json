@@ -1,0 +1,384 @@
+{
+  "folds": 5,
+  "rows_per_shape_in_training": 50,
+  "threshold": 0.5,
+  "legitimate_statements": 14112,
+  "shapes": 1065,
+  "sqlmap_attacks": 1195,
+  "ai_written_attacks": 94,
+  "before": {
+    "detected_sqlmap": 0.8393305439330544,
+    "detected_ai_written": 0.851063829787234,
+    "fpr_distinct": 0.2562358276643991,
+    "fpr_weighted_by_executions": 0.17159771734335197,
+    "fpr_mean_over_shapes": 0.4058971926051877,
+    "auc_balanced": 0.8382745400115544,
+    "fpr_by_verb": {
+      "SELECT": {
+        "statements": 10153,
+        "shapes": 894,
+        "fpr": 0.2229882793263075
+      },
+      "INSERT": {
+        "statements": 1324,
+        "shapes": 29,
+        "fpr": 0.24773413897280966
+      },
+      "UPDATE": {
+        "statements": 1266,
+        "shapes": 60,
+        "fpr": 0.8009478672985783
+      },
+      "DELETE": {
+        "statements": 1332,
+        "shapes": 45,
+        "fpr": 0.006006006006006006
+      }
+    }
+  },
+  "variants": {
+    "legitimate": {
+      "live": {
+        "detected_sqlmap": 0.31548117154811717,
+        "detected_ai_written": 0.39361702127659576,
+        "fpr_distinct": 0.0005668934240362812,
+        "fpr_weighted_by_executions": 0.034979863097525224,
+        "fpr_mean_over_shapes": 0.0030318913737069735,
+        "auc_balanced": 0.6592447611211287,
+        "fpr_by_verb": {
+          "SELECT": {
+            "statements": 10153,
+            "shapes": 894,
+            "fpr": 0.00019698611247907023
+          },
+          "INSERT": {
+            "statements": 1324,
+            "shapes": 29,
+            "fpr": 0.0007552870090634441
+          },
+          "UPDATE": {
+            "statements": 1266,
+            "shapes": 60,
+            "fpr": 0.002369668246445498
+          },
+          "DELETE": {
+            "statements": 1332,
+            "shapes": 45,
+            "fpr": 0.0
+          }
+        }
+      },
+      "folds": [
+        {
+          "test_statements": 3081,
+          "added_to_training": 8224,
+          "added_attacks": 0,
+          "fpr": 0.0010718113612004287
+        },
+        {
+          "test_statements": 3080,
+          "added_to_training": 8214,
+          "added_attacks": 0,
+          "fpr": 0.0010273972602739725
+        },
+        {
+          "test_statements": 3080,
+          "added_to_training": 8344,
+          "added_attacks": 0,
+          "fpr": 0.0
+        },
+        {
+          "test_statements": 3080,
+          "added_to_training": 8295,
+          "added_attacks": 0,
+          "fpr": 0.000350385423966363
+        },
+        {
+          "test_statements": 3080,
+          "added_to_training": 8315,
+          "added_attacks": 0,
+          "fpr": 0.00038211692777990065
+        }
+      ],
+      "benchmark_mean_std": {
+        "accuracy": [
+          0.9937316930287053,
+          0.00056646396033433
+        ],
+        "f1": [
+          0.9948155772747119,
+          0.0004661005860168753
+        ],
+        "auc": [
+          0.9992324148787347,
+          0.00013759405321620878
+        ],
+        "fpr": [
+          0.006305637982195846,
+          0.0016588041376111198
+        ],
+        "detected_classic": [
+          0.9820816864295125,
+          0.0010540184453228074
+        ],
+        "detected_advanced": [
+          0.9994074074074074,
+          0.0005543196128554102
+        ],
+        "detected_obfuscated": [
+          0.9940652818991097,
+          0.0008126447440729241
+        ],
+        "detected_second_order": [
+          0.9949629629629628,
+          0.0015108205966200838
+        ],
+        "detected_zero_day": [
+          0.9497907949790795,
+          0.0052125226786267475
+        ],
+        "detected_heldout_mutation": [
+          0.9948888888888889,
+          0.0018053418676968699
+        ],
+        "fpr_heldout_mutation": [
+          0.024666666666666663,
+          0.00832666399786453
+        ]
+      }
+    },
+    "legitimate_and_attacks": {
+      "live": {
+        "detected_sqlmap": 0.7732217573221757,
+        "detected_ai_written": 0.648936170212766,
+        "fpr_distinct": 0.0009212018140589569,
+        "fpr_weighted_by_executions": 0.0018215713899443567,
+        "fpr_mean_over_shapes": 0.003942551412370326,
+        "auc_balanced": 0.950398277341083,
+        "fpr_by_verb": {
+          "SELECT": {
+            "statements": 10153,
+            "shapes": 894,
+            "fpr": 0.0008864375061558161
+          },
+          "INSERT": {
+            "statements": 1324,
+            "shapes": 29,
+            "fpr": 0.0007552870090634441
+          },
+          "UPDATE": {
+            "statements": 1266,
+            "shapes": 60,
+            "fpr": 0.002369668246445498
+          },
+          "DELETE": {
+            "statements": 1332,
+            "shapes": 45,
+            "fpr": 0.0
+          }
+        }
+      },
+      "folds": [
+        {
+          "test_statements": 3081,
+          "added_to_training": 8796,
+          "added_attacks": 572,
+          "fpr": 0.0028581636298678098
+        },
+        {
+          "test_statements": 3080,
+          "added_to_training": 8816,
+          "added_attacks": 602,
+          "fpr": 0.00034246575342465754
+        },
+        {
+          "test_statements": 3080,
+          "added_to_training": 8966,
+          "added_attacks": 622,
+          "fpr": 0.0
+        },
+        {
+          "test_statements": 3080,
+          "added_to_training": 8920,
+          "added_attacks": 625,
+          "fpr": 0.001401541695865452
+        },
+        {
+          "test_statements": 3080,
+          "added_to_training": 8922,
+          "added_attacks": 607,
+          "fpr": 0.0
+        }
+      ],
+      "benchmark_mean_std": {
+        "accuracy": [
+          0.9930287053309901,
+          0.00039947808134111845
+        ],
+        "f1": [
+          0.9942344402491574,
+          0.0003264690992365406
+        ],
+        "auc": [
+          0.9991434012886324,
+          0.00015925144976174278
+        ],
+        "fpr": [
+          0.0072700296735905045,
+          0.0016014119543711351
+        ],
+        "detected_classic": [
+          0.9820816864295125,
+          0.0019718879508690266
+        ],
+        "detected_advanced": [
+          0.9992592592592594,
+          0.0006625386599999585
+        ],
+        "detected_obfuscated": [
+          0.9933234421364985,
+          0.000469180661746049
+        ],
+        "detected_second_order": [
+          0.9934814814814816,
+          0.0015108205966200665
+        ],
+        "detected_zero_day": [
+          0.9512970711297071,
+          0.004565081739576863
+        ],
+        "detected_heldout_mutation": [
+          0.9957777777777777,
+          0.0004444444444444695
+        ],
+        "fpr_heldout_mutation": [
+          0.023333333333333334,
+          0.0042163702135578395
+        ]
+      }
+    },
+    "legitimate_and_injected": {
+      "live": {
+        "detected_sqlmap": 0.7715481171548118,
+        "detected_ai_written": 0.7446808510638298,
+        "fpr_distinct": 0.001984126984126984,
+        "fpr_weighted_by_executions": 0.006802430659323457,
+        "fpr_mean_over_shapes": 0.005493255085744943,
+        "auc_balanced": 0.9730039740200628,
+        "fpr_by_verb": {
+          "SELECT": {
+            "statements": 10153,
+            "shapes": 894,
+            "fpr": 0.0017728750123116321
+          },
+          "INSERT": {
+            "statements": 1324,
+            "shapes": 29,
+            "fpr": 0.0015105740181268882
+          },
+          "UPDATE": {
+            "statements": 1266,
+            "shapes": 60,
+            "fpr": 0.005529225908372828
+          },
+          "DELETE": {
+            "statements": 1332,
+            "shapes": 45,
+            "fpr": 0.0
+          }
+        }
+      },
+      "folds": [
+        {
+          "test_statements": 3081,
+          "added_to_training": 10280,
+          "added_attacks": 2056,
+          "fpr": 0.004644515898535191
+        },
+        {
+          "test_statements": 3080,
+          "added_to_training": 10267,
+          "added_attacks": 2053,
+          "fpr": 0.0013698630136986301
+        },
+        {
+          "test_statements": 3080,
+          "added_to_training": 10430,
+          "added_attacks": 2086,
+          "fpr": 0.00034223134839151266
+        },
+        {
+          "test_statements": 3080,
+          "added_to_training": 10368,
+          "added_attacks": 2073,
+          "fpr": 0.002803083391730904
+        },
+        {
+          "test_statements": 3080,
+          "added_to_training": 10393,
+          "added_attacks": 2078,
+          "fpr": 0.0007642338555598013
+        }
+      ],
+      "benchmark_mean_std": {
+        "accuracy": [
+          0.9932337434094902,
+          0.0006031417774450346
+        ],
+        "f1": [
+          0.9944038428606421,
+          0.0004968136708440407
+        ],
+        "auc": [
+          0.999191355160993,
+          0.00020827571952457944
+        ],
+        "fpr": [
+          0.0069732937685459935,
+          0.001355761638167438
+        ],
+        "detected_classic": [
+          0.9812911725955203,
+          0.0012909036852612103
+        ],
+        "detected_advanced": [
+          0.9992592592592594,
+          0.0006625386599999585
+        ],
+        "detected_obfuscated": [
+          0.9939169139465875,
+          0.0005551420455154259
+        ],
+        "detected_second_order": [
+          0.994074074074074,
+          0.0016228816518671692
+        ],
+        "detected_zero_day": [
+          0.9512970711297072,
+          0.003643772561853928
+        ],
+        "detected_heldout_mutation": [
+          0.9946666666666667,
+          0.00044444444444442506
+        ],
+        "fpr_heldout_mutation": [
+          0.024666666666666667,
+          0.005811865258054231
+        ]
+      }
+    }
+  },
+  "benchmark_before_seed0": {
+    "accuracy": 0.9934094903339191,
+    "f1": 0.9945513984743916,
+    "auc": 0.9993220747958325,
+    "fpr": 0.00741839762611276,
+    "detected_classic": 0.9815546772068511,
+    "detected_advanced": 1.0,
+    "detected_obfuscated": 0.9940652818991098,
+    "detected_second_order": 0.9955555555555555,
+    "detected_zero_day": 0.9581589958158996,
+    "detected_heldout_mutation": 0.9966666666666667,
+    "fpr_heldout_mutation": 0.03333333333333333
+  }
+}
