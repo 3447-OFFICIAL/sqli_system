@@ -1,58 +1,91 @@
+import logging
 import os
-from datetime import datetime, timedelta
+import secrets
+from datetime import datetime, timedelta, timezone
 from typing import Optional
-from jose import JWTError, jwt
-from passlib.context import CryptContext
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
+from jose import JWTError, jwt
+import bcrypt
 
-SECRET_KEY = os.getenv("SECRET_KEY", "super-secret-sqli-key-12345")
+logger = logging.getLogger("aegis.auth")
+
+_IS_PRODUCTION = os.getenv("AEGIS_ENV", "development").lower() == "production"
+
+_env_secret = os.getenv("SECRET_KEY")
+if _env_secret:
+    SECRET_KEY = _env_secret
+elif _IS_PRODUCTION:
+    raise RuntimeError("SECRET_KEY environment variable must be set when AEGIS_ENV=production.")
+else:
+    SECRET_KEY = secrets.token_urlsafe(32)
+    logger.warning("SECRET_KEY is not set; generated an ephemeral key for this session.")
+
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
-# Static credentials for demonstration
+_admin_user = os.getenv("AEGIS_ADMIN_USER", "admin")
+_admin_password = os.getenv("AEGIS_ADMIN_PASSWORD")
+if not _admin_password:
+    if _IS_PRODUCTION:
+        raise RuntimeError("AEGIS_ADMIN_PASSWORD must be set when AEGIS_ENV=production.")
+    _admin_password = "admin123"
+    logger.warning("AEGIS_ADMIN_PASSWORD is not set; using development default password.")
+
+
+def _hash_password(password: str) -> bytes:
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt())
+
+
+def _verify_password(plain_password: str, hashed_password: bytes) -> bool:
+    return bcrypt.checkpw(plain_password.encode("utf-8"), hashed_password)
+
+
 FAKE_USERS_DB = {
-    "admin": {
-        "username": "admin",
-        "password": "admin123", # Using plain password for demo reliability
+    _admin_user: {
+        "username": _admin_user,
+        "password_hash": _hash_password(_admin_password),
     }
 }
 
+
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode = data.copy()
-    if expires_delta:
-        expire = datetime.utcnow() + expires_delta
-    else:
-        expire = datetime.utcnow() + timedelta(minutes=15)
+    expire = datetime.now(timezone.utc) + (expires_delta or timedelta(minutes=15))
     to_encode.update({"exp": expire})
-    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-    return encoded_jwt
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
 
 def authenticate_user(username: str, password: str):
     user = FAKE_USERS_DB.get(username)
-    if user and user["password"] == password:
+    if user and _verify_password(password, user["password_hash"]):
         return user
     return False
 
-async def get_current_user(token: str = Depends(oauth2_scheme)):
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+
+def verify_token(token: Optional[str]) -> Optional[dict]:
+    """Decode and validate a JWT token, returning the user dict or None."""
+    if not token:
+        return None
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        username: str = payload.get("sub")
+        username: Optional[str] = payload.get("sub")
         if username is None:
-            raise credentials_exception
+            return None
     except JWTError:
-        raise credentials_exception
-    
-    user = FAKE_USERS_DB.get(username)
-    if user is None:
-        raise credentials_exception
-    return user
+        return None
+    return FAKE_USERS_DB.get(username)
 
+
+async def get_current_user(token: str = Depends(oauth2_scheme)):
+    user = verify_token(token)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return user

@@ -98,14 +98,19 @@ def injections(statements, values, n, seed=0):
                          "executions": 1})
 
 
-def additions(live, rows, variant, base=None):
-    """Training and validation rows taken from the captured traffic, in the benchmark's columns."""
+def additions(live, rows, variant, base=None, injected_ratio=0.5):
+    """Training and validation rows taken from the captured traffic, in the benchmark's columns.
+
+    `injected_ratio` controls how many synthetic injected attacks are added relative to captured benign rows
+    for the `legitimate_and_injected` variant (default 0.5, raised from 0.25 to reduce recall collapse).
+    """
     take = live[rows & (live.origin != "ai_written")]
     if variant != "legitimate_and_attacks":
         take = take[take.label == 0]
     take = take.sample(frac=1, random_state=0).groupby(["shape", "label"]).head(PER_SHAPE)
     if variant == "legitimate_and_injected":
-        take = pd.concat([take, injections(take["query"].tolist(), payloads(base), len(take) // 4)], ignore_index=True)
+        n_injected = max(1, int(round(len(take) * injected_ratio)))
+        take = pd.concat([take, injections(take["query"].tolist(), payloads(base), n_injected)], ignore_index=True)
     return pd.DataFrame({"query": take["query"], "label": take.label, "source": "live_" + take.origin,
                          "category": np.where(take.label == 1, "classic", "benign"), "group": take["shape"],
                          "split": np.where(take["shape"].map(validation), "val", "train"), "eval_set": "live"})
@@ -192,6 +197,8 @@ def main():
     parser.add_argument("--variants", nargs="+", default=["legitimate", "legitimate_and_attacks",
                                                           "legitimate_and_injected"])
     parser.add_argument("--app", choices=sorted(capture.APPS), default="wordpress")
+    parser.add_argument("--injected-ratio", type=float, default=0.5,
+                        help="Ratio of synthetic injected attacks to captured benign rows (legitimate_and_injected)")
     args = parser.parse_args()
     capture.use(args.app)
     assert not (args.final and args.app != "wordpress"), "--final saves the WordPress model only"
@@ -218,7 +225,7 @@ def main():
         for f in range(K):
             start = time.time()
             test = (fold == f).to_numpy()
-            extra = additions(live, ~test, variant, base)
+            extra = additions(live, ~test, variant, base, injected_ratio=args.injected_ratio)
             assert not set(extra.group) & set(live[test]["shape"]), "shape leak"
             system, df, p = train(base, extra)
             pooled[test] = score(system, live[test]["query"].astype(str).tolist())

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException, status, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Depends, HTTPException, Request, status, WebSocket, WebSocketDisconnect
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
@@ -7,7 +7,7 @@ import json
 import time
 
 
-from .auth import authenticate_user, create_access_token, get_current_user, ACCESS_TOKEN_EXPIRE_MINUTES, timedelta, FAKE_USERS_DB
+from .auth import authenticate_user, create_access_token, get_current_user, verify_token, ACCESS_TOKEN_EXPIRE_MINUTES, timedelta, FAKE_USERS_DB
 from .database import init_db, get_db, QueryLog
 import sys
 import os
@@ -17,23 +17,26 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from model.ensemble import SQLiEnsemblePredictor
 from model.validation import StructuralIntegrityCheck
 
-# Rate Limiting (Simple in-memory cache for college demo)
-# In production, use Redis/SlowAPI
+# Rate Limiting (bounded in-memory cache; use Redis/SlowAPI for multi-worker deployments)
 request_history: Dict[str, float] = {}
-RATE_LIMIT_SECONDS = 1.0  # Allow 1 request per second per IP
-MAX_PAYLOAD_SIZE = 2048   # Reject queries > 2KB
+RATE_LIMIT_SECONDS = float(os.getenv("RATE_LIMIT_SECONDS", "1.0"))
+MAX_RATE_LIMIT_ENTRIES = 4096
+MAX_PAYLOAD_SIZE = int(os.getenv("MAX_PAYLOAD_SIZE", "2048"))
 
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title="Semantic-Aware SQL Injection Detection API")
 
-# Configure CORS
+# Configure explicit CORS origins (avoid wildcard '*' with credentials)
+_default_origins = "http://localhost:5173,http://127.0.0.1:5173"
+ALLOWED_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", _default_origins).split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], # In production, specify specific origins
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 predictor = None
@@ -81,6 +84,10 @@ manager = ConnectionManager()
 
 @app.websocket("/ws/alerts")
 async def websocket_endpoint(websocket: WebSocket):
+    token = websocket.query_params.get("token")
+    if verify_token(token) is None:
+        await websocket.close(code=1008)
+        return
     await manager.connect(websocket)
     try:
         while True:
@@ -124,14 +131,25 @@ async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(
     )
     return {"access_token": access_token, "token_type": "bearer"}
 
+def _prune_rate_history(now: float) -> None:
+    if len(request_history) <= MAX_RATE_LIMIT_ENTRIES:
+        return
+    cutoff = now - max(RATE_LIMIT_SECONDS * 2.0, 60.0)
+    stale = [ip for ip, ts in request_history.items() if ts < cutoff]
+    for ip in stale:
+        request_history.pop(ip, None)
+
+
 @app.post("/predict", response_model=QueryResponse)
-async def predict_query(req: QueryRequest, db: Session = Depends(get_db), current_user: dict = Depends(get_current_user)):
-    # 1. API Protection: Rate Limiting
+async def predict_query(req: QueryRequest, request: Request, db: Session = Depends(get_db), current_user: dict = Depends(get_current_user)):
+    # 1. API Protection: Rate Limiting keyed on actual client address (not spoofable req.source_ip)
     now = time.time()
-    last_req = request_history.get(req.source_ip, 0)
+    _prune_rate_history(now)
+    client_key = request.client.host if request.client else current_user["username"]
+    last_req = request_history.get(client_key, 0)
     if now - last_req < RATE_LIMIT_SECONDS:
         raise HTTPException(status_code=429, detail="Too many requests. Rate limit active for security.")
-    request_history[req.source_ip] = now
+    request_history[client_key] = now
 
     # 2. API Protection: Payload size capping
     if len(req.query) > MAX_PAYLOAD_SIZE:
