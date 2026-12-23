@@ -24,7 +24,14 @@ Two detectors live in this repository. The API uses **SQL-SemantiGuard** when a 
 5. 12 session / HTTP context features.
 6. LightGBM on the 160 features, blended 0.45 / 0.55 with SQL-BERT.
 
-It also runs as an inline MySQL proxy (`python -m semantiguard.proxy`).
+It also runs as an inline MySQL proxy (`python -m semantiguard.proxy [--allowlist allowlist.json]`).
+An optional AMNESIA-style query-skeleton allow-list (`semantiguard/skeleton.py`) can sit in front of the
+detector for onboarded apps; it rejects high-risk patterns, comments, null bytes, and unbalanced quotes before
+matching or learning a shape.
+
+`sqlbert.encode()` uses overlapping sliding windows for statements longer than 128 tokens (keeping the most
+adversarial chunk) so attackers cannot hide payloads past the truncation limit. `Detector.explain()` runs a
+single encoder pass per request.
 
 ### Older ensemble (`model/`)
 A rule filter followed by six scikit-learn / boosting classifiers and a character LSTM.
@@ -76,7 +83,21 @@ npm run dev
 | :--- | :--- |
 | **Dashboard** | `http://localhost:5173` |
 | **API Documentation** | `http://localhost:8000/docs` |
-| **WebSocket Stream** | `ws://localhost:8000/ws/alerts` |
+| **WebSocket Stream** | `ws://localhost:8000/ws/alerts?token=<jwt>` |
+
+#### Environment Variables (API Security)
+In development, ephemeral defaults are generated with warnings; in production (`AEGIS_ENV=production`),
+`SECRET_KEY` and `AEGIS_ADMIN_PASSWORD` are required.
+
+| Variable | Default (dev) | Purpose |
+| :--- | :--- | :--- |
+| `AEGIS_ENV` | `development` | Set to `production` to enforce required secrets |
+| `SECRET_KEY` | ephemeral random | JWT signing secret |
+| `AEGIS_ADMIN_USER` | `admin` | Operator username |
+| `AEGIS_ADMIN_PASSWORD` | `admin123` | Operator password (hashed with bcrypt at startup) |
+| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed CORS origins |
+| `RATE_LIMIT_SECONDS` | `1.0` | Per-client rate limit on `/predict` |
+| `MAX_PAYLOAD_SIZE` | `2048` | Maximum query length accepted by `/predict` |
 
 ---
 
@@ -94,6 +115,12 @@ families are split before any variant is derived, so test payloads have no varia
 
 * **CSIC 2010** (never trained on; most of its anomalies are not SQL injection): 22.8 % of anomalous requests
   flagged, 3.3 % of normal ones.
+* **Live captures with `SkeletonAllowList` + frozen SQL-SemantiGuard** (`python -m semantiguard.eval_allowlist`,
+  80/20 split of distinct legitimate statements, raw numbers in `results/allowlist_eval.json`):
+  * **WordPress** (203 shapes): benign FPR **27.08 % → 0.35 %**, SQLMap recall **99.87 % → 99.87 %**,
+    **0 / 1,530** SQLMap and **0 / 93** AI-written bypasses, **99.31 %** benign fast-path coverage.
+  * **Redmine** (957 shapes): benign FPR **20.25 % → 2.07 %**, SQLMap recall **83.93 % → 83.93 %**,
+    **0 / 1,195** SQLMap and **0 / 94** AI-written bypasses, **95.87 %** benign fast-path coverage.
 * **Proxy latency** (RTX 5090 Laptop, one client, one query at a time): median 14.4 ms, p99 23.2 ms per
   statement. Model scoring alone on CPU: median 16.9 ms.
 
@@ -108,6 +135,8 @@ families are split before any variant is derived, so test payloads have no varia
   statements, which a web firewall is not designed to receive.
 * SQL-BERT reads the first 128 tokens of a statement.
 * A high score here is not a guarantee on your traffic.
+* The `SkeletonAllowList` helps onboarded applications with repeated SQL shapes; unseen benign shapes still
+  fall through to the ML model.
 
 ---
 
