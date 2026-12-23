@@ -118,7 +118,7 @@ const App = () => {
       // Initial Logs
       getLogs(15).then(setLogs);
       
-      const ws = new WebSocket(WS_URL);
+      const ws = new WebSocket(`${WS_URL}?token=${encodeURIComponent(token)}`);
       ws.onopen = () => {
         setWsStatus('online');
         addTermLog("WebSocket Uplink: ESTABLISHED");

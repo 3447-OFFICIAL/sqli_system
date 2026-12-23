@@ -1,0 +1,48 @@
+{
+  "wordpress": {
+    "app": "wordpress",
+    "allowlist_shapes": 203,
+    "fit_benign_statements": 9918,
+    "eval_benign_statements": 288,
+    "sqlmap_attacks": 1530,
+    "ai_written_attacks": 93,
+    "frozen_model_only": {
+      "benign_fpr": 0.2708333333333333,
+      "sqlmap_detected": 0.9986928104575163
+    },
+    "allowlist_plus_frozen": {
+      "benign_fpr": 0.003472222222222222,
+      "benign_bypass_coverage": 0.9930555555555556,
+      "sqlmap_detected": 0.9986928104575163,
+      "sqlmap_allowed_bypasses": 0,
+      "sqlmap_bypass_rate": 0.0,
+      "ai_written_allowed_bypasses": 0,
+      "ai_written_bypass_rate": 0.0
+    },
+    "sample_sqlmap_bypasses": [],
+    "sample_ai_bypasses": []
+  },
+  "redmine": {
+    "app": "redmine",
+    "allowlist_shapes": 957,
+    "fit_benign_statements": 11233,
+    "eval_benign_statements": 242,
+    "sqlmap_attacks": 1195,
+    "ai_written_attacks": 94,
+    "frozen_model_only": {
+      "benign_fpr": 0.2024793388429752,
+      "sqlmap_detected": 0.8393305439330544
+    },
+    "allowlist_plus_frozen": {
+      "benign_fpr": 0.02066115702479339,
+      "benign_bypass_coverage": 0.9586776859504132,
+      "sqlmap_detected": 0.8393305439330544,
+      "sqlmap_allowed_bypasses": 0,
+      "sqlmap_bypass_rate": 0.0,
+      "ai_written_allowed_bypasses": 0,
+      "ai_written_bypass_rate": 0.0
+    },
+    "sample_sqlmap_bypasses": [],
+    "sample_ai_bypasses": []
+  }
+}

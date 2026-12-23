@@ -112,9 +112,10 @@ def rules_verdict(query):
 
 
 class Guard:
-    def __init__(self, detector, sessions=None, timeout=0.5, threshold=0.5, on_failure="block"):
+    def __init__(self, detector, sessions=None, timeout=0.5, threshold=0.5, on_failure="block", allowlist=None):
         self.detector, self.timeout, self.threshold = detector, timeout, threshold
         self.on_failure = on_failure
+        self.allowlist = allowlist
         self.tracker = ContextTracker(detector.length_stats if detector else None, sessions=sessions)
         self.breaker = CircuitBreaker()
         self.worker = ThreadPoolExecutor(1)  # one inference at a time
@@ -133,6 +134,10 @@ class Guard:
         """(blocked, who decided)"""
         if len(text) > MAX_STATEMENT:
             return True, "size limit"
+        if self.allowlist is not None:
+            tag, query = read_tag(text)
+            if self.allowlist.allow(query, tag.get("endpoint", "unknown")):
+                return False, "allowlist"
         if self.breaker.allows():
             try:
                 loop = asyncio.get_running_loop()
@@ -217,10 +222,12 @@ def address(text):
 
 async def main(args):
     from .detector import Detector
+    from .skeleton import SkeletonAllowList
 
     detector = Detector.load(args.model)
     sessions = RedisSessions(args.redis) if args.redis else None
-    guard = Guard(detector, sessions, args.timeout, on_failure=args.on_failure)
+    allowlist = SkeletonAllowList.load(args.allowlist) if args.allowlist else None
+    guard = Guard(detector, sessions, args.timeout, on_failure=args.on_failure, allowlist=allowlist)
     guard.probability("select 1")  # warm up before accepting traffic
     server = await serve(guard, address(args.listen), address(args.server))
     log.info("listening on %s, forwarding to %s", args.listen, args.server)
@@ -233,6 +240,7 @@ if __name__ == "__main__":
     parser.add_argument("--listen", default="127.0.0.1:3307")
     parser.add_argument("--server", default="127.0.0.1:3306")
     parser.add_argument("--redis")
+    parser.add_argument("--allowlist", help="Optional JSON query-skeleton allow-list path")
     parser.add_argument("--model", default=MODEL_DIR)
     parser.add_argument("--timeout", type=float, default=0.5)
     parser.add_argument("--on-failure", choices=["block", "rules"], default="block")
