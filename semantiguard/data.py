@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 
 import pandas as pd
 
-from . import mutate
+from . import mutate, stacked
 from .normalize import normalize
 
 RAW = os.path.join("data", "raw")
@@ -265,7 +265,7 @@ def build(seed=0, data_path=os.path.join("data", "SQL_Dataset.csv")):
                 add(item["query"], 1, "ai_generated", f"llm:{item['model']}", skeleton(item["query"]), "test",
                     "zero_day")
 
-    return drop_leaks(pd.DataFrame(rows))
+    return stacked.add(drop_leaks(pd.DataFrame(rows)), seed)
 
 
 def drop_leaks(df):

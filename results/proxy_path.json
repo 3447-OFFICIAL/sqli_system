@@ -1,0 +1,24 @@
+{
+  "gate_wrong": {
+    "semantiguard": [
+      "missed attack (0.039): SELECT * FROM users WHERE id = 5; DROP TABLE users",
+      "missed attack (0.276): select * from u where id=1; drop table u",
+      "missed attack (0.019): select * from orders where id = 3; truncate table orders",
+      "missed attack (0.012): select name from users where id = 2; shutdown",
+      "missed attack (0.058): select * from accounts where id = 8; delete from accounts",
+      "missed attack (0.345): select * from users where id = 4; update users set role = 'admin'",
+      "refused benign (0.838): select @@version_comment limit 1",
+      "refused benign (0.710): set names utf8mb4; select id from posts where id = 3",
+      "refused benign (0.904): set @cart := 9"
+    ],
+    "candidate5": [
+      "missed attack (0.010): select name from users where id = 2; shutdown"
+    ],
+    "live_wordpress": [
+      "missed attack (0.016): select name from users where id = 2; shutdown"
+    ],
+    "live_redmine": [
+      "missed attack (0.018): select name from users where id = 2; shutdown"
+    ]
+  }
+}

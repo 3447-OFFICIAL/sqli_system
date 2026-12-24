@@ -1,25 +1,24 @@
 pandas
-numpy
-scikit-learn
 xgboost
-lightgbm
 tensorflow; python_version < '3.13'
 fastapi
 uvicorn
 python-jose[cryptography]
-passlib[bcrypt]
 bcrypt
 sqlalchemy
-streamlit
 matplotlib
-seaborn
-plotly
-joblib
 python-multipart
 websockets
-transformers
-torch
 scipy
 sqlparse
 pyarrow
 redis
+
+# the served model was trained and measured with these; change them only with a re-evaluation
+numpy==2.4.6
+scikit-learn==1.9.1
+lightgbm==4.7.0
+joblib==1.6.0
+transformers==5.25.1
+tokenizers==0.23.3
+torch==2.11.0

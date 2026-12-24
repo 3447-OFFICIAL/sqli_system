@@ -1,14 +1,41 @@
 services:
   api:
     build: .
+    image: aegis-sentinel
     ports:
       # reachable from this machine only; put a reverse proxy in front to publish it
       - "127.0.0.1:${API_PORT:-8000}:8000"
     environment:
       - SECRET_KEY # passed through when set in the shell or .env
+      - AEGIS_DETECTOR=${AEGIS_DETECTOR:-semantiguard}
+      - DATABASE_URL=${DATABASE_URL:-sqlite:////app/logs/decisions.db}
+    volumes:
+      # the trained model (~420 MB, not in git); the API refuses to start without it
+      - ${AEGIS_MODEL_PATH:-./data/models/semantiguard}:/app/models:ro
+      - decisions:/app/logs # what the proxy and the API decided
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
       interval: 10s
       timeout: 5s
       retries: 3
       start_period: 600s # the older ensemble downloads its encoder on first start
+
+  # The inline firewall: MYSQL_SERVER=db:3306 docker compose --profile proxy up
+  # It starts in observe mode: nothing is refused until you set PROXY_MODE=block.
+  proxy:
+    profiles: [proxy]
+    image: aegis-sentinel
+    depends_on: [api]
+    command: >
+      python -m semantiguard.proxy --listen 0.0.0.0:3307 --server ${MYSQL_SERVER:-host.docker.internal:3306}
+      --mode ${PROXY_MODE:-observe}
+    ports:
+      - "127.0.0.1:${PROXY_PORT:-3307}:3307"
+    environment:
+      - DATABASE_URL=${DATABASE_URL:-sqlite:////app/logs/decisions.db}
+    volumes:
+      - ${AEGIS_MODEL_PATH:-./data/models/semantiguard}:/app/models:ro
+      - decisions:/app/logs
+
+volumes:
+  decisions:

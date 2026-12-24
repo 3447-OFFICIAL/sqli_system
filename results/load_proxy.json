@@ -1,0 +1,59 @@
+{
+  "wordpress cache=0 clients=1": {
+    "statements": 3001,
+    "per_second": 31.2,
+    "p50_ms": 21.1,
+    "p99_ms": 34.2,
+    "decided_by": {
+      "model": 3001
+    }
+  },
+  "wordpress cache=0 clients=16": {
+    "statements": 3016,
+    "per_second": 252.3,
+    "p50_ms": 55.4,
+    "p99_ms": 67.3,
+    "decided_by": {
+      "model": 3016
+    }
+  },
+  "wordpress cache=0 clients=64": {
+    "statements": 3064,
+    "per_second": 314.6,
+    "p50_ms": 104.5,
+    "p99_ms": 152.0,
+    "decided_by": {
+      "model": 3064
+    }
+  },
+  "wordpress cache=20000 clients=1": {
+    "statements": 3001,
+    "per_second": 65.0,
+    "p50_ms": 0.0,
+    "p99_ms": 27.5,
+    "decided_by": {
+      "cache": 2133,
+      "model": 868
+    }
+  },
+  "wordpress cache=20000 clients=16": {
+    "statements": 3016,
+    "per_second": 474.4,
+    "p50_ms": 0.0,
+    "p99_ms": 92.5,
+    "decided_by": {
+      "cache": 2132,
+      "model": 884
+    }
+  },
+  "wordpress cache=20000 clients=64": {
+    "statements": 3064,
+    "per_second": 671.7,
+    "p50_ms": 0.0,
+    "p99_ms": 218.4,
+    "decided_by": {
+      "cache": 2158,
+      "model": 906
+    }
+  }
+}

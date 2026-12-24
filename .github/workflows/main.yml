@@ -22,7 +22,7 @@ jobs:
         cache: pip
     - name: Install dependencies
       run: |
-        pip install torch --index-url https://download.pytorch.org/whl/cpu
+        pip install "$(grep '^torch==' requirements.txt)" --index-url https://download.pytorch.org/whl/cpu
         pip install -r requirements.txt
     - name: Run unit tests
       run: python -m unittest tests/test_*.py
@@ -34,7 +34,8 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Build and start the API
-      run: docker compose up -d --build --wait --wait-timeout 900
+      # CI has no trained model (it is not in git), so this exercises the older ensemble only
+      run: AEGIS_DETECTOR=ensemble docker compose up -d --build --wait --wait-timeout 900
     - name: Run the QA requests
       run: |
         pip install requests

@@ -22,7 +22,7 @@ if not exist "%VENV%\Scripts\python.exe" (
 
 :: Launch FastAPI Backend
 echo [1/2] Deploying Backend API Gateway (Port 8000)...
-start "Aegis API" cmd /k ".\%VENV%\Scripts\python.exe -m uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload"
+start "Aegis API" cmd /k ".\%VENV%\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --reload"
 
 :: Check for Node Modules in Frontend
 if not exist "frontend-simple\node_modules" (
