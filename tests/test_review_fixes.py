@@ -28,6 +28,14 @@ class Redaction(unittest.TestCase):
                 with self.subTest(sql=sql):
                     self.assertNotIn(SECRET, events.redact(sql))
 
+    def test_a_nested_comment_cannot_hide_a_stray_quote(self):
+        for opener in ("/*!", "/*+", "/*M!"):
+            for sql in [f"SELECT {opener} /* */ ' */ 1 FROM u WHERE pw='{SECRET}'",
+                        f"SELECT {opener} /* */ ' */ 1 FROM u WHERE pw='{SECRET}' {opener} /* */ ' */",
+                        f"SELECT {opener} /* */ ` */ 1 FROM u WHERE pw='{SECRET}' {opener} /* */ ` */"]:
+                with self.subTest(sql=sql):
+                    self.assertNotIn(SECRET, events.redact(sql))
+
     def test_the_shape_of_an_attack_stays_readable(self):
         self.assertEqual(events.redact("select a from `t` where id = '' or 1=1 -- x"),
                          "select a from `t` where id = ? or ?=? -- ?")

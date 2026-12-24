@@ -24,14 +24,11 @@ LITERAL = re.compile(r"""(?P<value>'(?:\\.|''|[^'\\])*'|"(?:\\.|""|[^"\\])*"|\b0
     |(?P<open>['"`].*)""", re.IGNORECASE | re.DOTALL | re.VERBOSE)
 
 
-# the body of /*! ... */ and /*+ ... */, checked on its own: a stray quote there swallows the closing mark
-CODE_COMMENT = re.compile(r"/\*(?:M?!|\+)(.*?)(?:\*/|$)", re.IGNORECASE | re.DOTALL)
-
-
 def redact(sql: str) -> str:
     """`sql` without its literals and comment text; only "?" when its quoting does not add up."""
-    for part in [sql, *CODE_COMMENT.findall(sql)]:
-        if any(match["open"] for match in LITERAL.finditer(part)):
+    for match in LITERAL.finditer(sql):
+        # a "*/" inside a literal or name may be a stray quote in /*! or /*+ running past its comment
+        if match["open"] or "*/" in (match["value"] or match["name"] or ""):
             return "?"
 
     def hide(match):
