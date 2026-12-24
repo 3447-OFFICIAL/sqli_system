@@ -27,8 +27,8 @@ LITERAL = re.compile(r"""(?P<value>'(?:\\.|''|[^'\\])*'|"(?:\\.|""|[^"\\])*"|\b0
 def redact(sql: str) -> str:
     """`sql` without its literals and comment text; only "?" when its quoting does not add up."""
     for match in LITERAL.finditer(sql):
-        # a "*/" inside a literal or name may be a stray quote in /*! or /*+ running past its comment
-        if match["open"] or "*/" in (match["value"] or match["name"] or ""):
+        # a "*/" inside a literal, name or line comment means /*! or /*+ may end where this lexer does not think
+        if match["open"] or (not match["block"] and "*/" in match.group(0)):
             return "?"
 
     def hide(match):
