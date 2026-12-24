@@ -21,6 +21,13 @@ class Redaction(unittest.TestCase):
             with self.subTest(sql=sql):
                 self.assertNotIn(SECRET, events.redact(sql))
 
+    def test_a_stray_quote_in_a_code_comment_keeps_nothing(self):
+        for opener in ("/*!", "/*+", "/*!99999", "/*M!"):
+            for sql in [f"SELECT {opener} ' */ 1 FROM u WHERE pw='{SECRET}'",
+                        f"SELECT {opener} ' */ 1 FROM u WHERE pw='{SECRET}' {opener} ' */"]:  # quotes balance
+                with self.subTest(sql=sql):
+                    self.assertNotIn(SECRET, events.redact(sql))
+
     def test_the_shape_of_an_attack_stays_readable(self):
         self.assertEqual(events.redact("select a from `t` where id = '' or 1=1 -- x"),
                          "select a from `t` where id = ? or ?=? -- ?")

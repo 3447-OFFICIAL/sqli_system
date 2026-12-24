@@ -24,9 +24,15 @@ LITERAL = re.compile(r"""(?P<value>'(?:\\.|''|[^'\\])*'|"(?:\\.|""|[^"\\])*"|\b0
     |(?P<open>['"`].*)""", re.IGNORECASE | re.DOTALL | re.VERBOSE)
 
 
+# the body of /*! ... */ and /*+ ... */, checked on its own: a stray quote there swallows the closing mark
+CODE_COMMENT = re.compile(r"/\*(?:M?!|\+)(.*?)(?:\*/|$)", re.IGNORECASE | re.DOTALL)
+
+
 def redact(sql: str) -> str:
-    """`sql` without its literals and comment text; only "?" when a backslash leaves the quoting ambiguous."""
-    unclosed = []
+    """`sql` without its literals and comment text; only "?" when its quoting does not add up."""
+    for part in [sql, *CODE_COMMENT.findall(sql)]:
+        if any(match["open"] for match in LITERAL.finditer(part)):
+            return "?"
 
     def hide(match):
         if match["name"]:
@@ -35,13 +41,10 @@ def redact(sql: str) -> str:
             return "/*?*/"
         if match["line"]:
             return match["line"] + " ?"
-        if match["open"]:
-            unclosed.append(True)
         return "?"
 
-    clean = LITERAL.sub(hide, sql)
     # ponytail: NO_BACKSLASH_ESCAPES can still shift quoting that ends up balanced; that needs the server's sql_mode
-    return "?" if unclosed and "\\" in sql else clean
+    return LITERAL.sub(hide, sql)
 
 
 class Decision(Base):
