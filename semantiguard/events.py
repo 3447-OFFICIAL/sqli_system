@@ -16,20 +16,19 @@ log = logging.getLogger("semantiguard.events")
 Base = declarative_base()
 REVIEWS = (None, "false_positive")
 # One left-to-right pass, so a quote inside a comment or a name cannot shift what counts as a literal.
-# /*! and /*+ hold code, so their insides are read like the rest of the statement.
 LITERAL = re.compile(r"""(?P<value>'(?:\\.|''|[^'\\])*'|"(?:\\.|""|[^"\\])*"|\b0x[0-9a-f]+\b|\b\d+(?:\.\d+)?\b)
     |(?P<name>`(?:``|[^`])*`)
-    |(?P<block>/\*(?![!+]|M!).*?(?:\*/|$))
-    |(?P<line>\#|--(?=[\x00-\x20]|$))[^\n]*
+    |(?P<block>/\*.*?(?:\*/|$))
+    |(?P<line>\#|--(?=[\x00-\x20\x7f]|$))[^\n]*
     |(?P<open>['"`].*)""", re.IGNORECASE | re.DOTALL | re.VERBOSE)
+# /*! and /*+ are code to some servers and comments to others, so where a literal starts depends on the server
+CODE_COMMENT = re.compile(r"/\*(?:M?!|\+)", re.IGNORECASE)
 
 
 def redact(sql: str) -> str:
-    """`sql` without its literals and comment text; only "?" when its quoting does not add up."""
-    for match in LITERAL.finditer(sql):
-        # a "*/" inside a literal, name or line comment means /*! or /*+ may end where this lexer does not think
-        if match["open"] or (not match["block"] and "*/" in match.group(0)):
-            return "?"
+    """`sql` without its literals and comment text; only "?" when that cannot be told apart safely."""
+    if CODE_COMMENT.search(sql) or any(match["open"] for match in LITERAL.finditer(sql)):
+        return "?"
 
     def hide(match):
         if match["name"]:
