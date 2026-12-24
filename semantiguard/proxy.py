@@ -137,7 +137,7 @@ def error_packet(sequence, message):
 
 def batching(device):
     """(statements, characters) scored together. A batch must finish well inside the timeout, and a CPU takes
-    2-3 s for 32 statements. ponytail: characters stand in for model cost; count windows if long ones time out."""
+    2-3 s for 32 statements. A batch also stays within the window budget of one statement (Guard.drain)."""
     return (32, 8000) if str(device).startswith("cuda") else (8, 2000)
 
 
@@ -237,6 +237,17 @@ class Guard:
             split(ready)
         return out
 
+    def measure(self, texts):
+        """Windows each statement costs the model; 0 for one that is refused or fails before the model runs."""
+        count, out = getattr(self.detector, "windows", None), []
+        for text in texts:
+            try:
+                windows = count(read_tag(text)[1]) if count else 0
+            except Exception:
+                windows = 0  # probabilities() reports it against this statement
+            out.append(windows if windows <= self.max_windows else 0)
+        return out
+
     async def blocks(self, text):
         """(blocked, who decided), and one line in the decision log."""
         start = time.perf_counter()
@@ -304,7 +315,7 @@ class Guard:
         if len(self.pending) >= self.queue_limit:
             raise Busy
         loop = asyncio.get_running_loop()
-        job = SimpleNamespace(text=text, started=loop.create_future(), done=loop.create_future())
+        job = SimpleNamespace(text=text, windows=None, started=loop.create_future(), done=loop.create_future())
         job.done.add_done_callback(lambda f: f.exception())  # retrieved even when the caller has given up
         self.pending.append(job)
         if self.batcher is None or self.batcher.done():
@@ -329,11 +340,20 @@ class Guard:
         """Score whatever is waiting, together, until nothing is."""
         loop = asyncio.get_running_loop()
         while self.pending:
+            unmeasured = [job for job in list(self.pending)[:self.batch] if job.windows is None]
+            if unmeasured:  # on the worker, which owns the tokeniser, and before the scoring clock starts
+                costs = await loop.run_in_executor(self.worker, self.measure, [job.text for job in unmeasured])
+                for job, cost in zip(unmeasured, costs):
+                    job.windows = cost
+                continue
             batch = [self.pending.popleft()]
-            size = len(batch[0].text)
-            while self.pending and len(batch) < self.batch and size + len(self.pending[0].text) <= self.batch_chars:
+            size, windows = len(batch[0].text), batch[0].windows
+            while (self.pending and len(batch) < self.batch and self.pending[0].windows is not None
+                   and size + len(self.pending[0].text) <= self.batch_chars
+                   and windows + self.pending[0].windows <= self.max_windows):
                 batch.append(self.pending.popleft())
                 size += len(batch[-1].text)
+                windows += batch[-1].windows
             group = SimpleNamespace(failed=False)
             for job in batch:
                 job.group = group

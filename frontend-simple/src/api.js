@@ -54,11 +54,13 @@ export const review = async (id, mark) =>
 export const getHealth = async () => (await api.get('/healthz')).data;
 export const getEndpoints = async () => (await api.get('/endpoints')).data;
 
-/** The live feed's socket. The URL carries the token, so nothing here may print it. */
+/** The live feed's socket. The token is sent as the first message, never in the URL. */
 export function connectAlerts({ onopen, onmessage, onclose }) {
-  const token = encodeURIComponent(getToken() ?? '');
-  const socket = new WebSocket(`${API_BASE.replace(/^http/, 'ws')}/ws/alerts?token=${token}`);
-  socket.onopen = onopen;
+  const socket = new WebSocket(`${API_BASE.replace(/^http/, 'ws')}/ws/alerts`);
+  socket.onopen = () => {
+    socket.send(getToken() ?? '');
+    onopen?.();
+  };
   socket.onclose = onclose;
   socket.onmessage = (event) => {
     try {
@@ -67,11 +69,5 @@ export function connectAlerts({ onopen, onmessage, onclose }) {
       // not a decision row
     }
   };
-  return {
-    close() {
-      // closing before it opens makes the browser log the URL, token and all
-      if (socket.readyState === WebSocket.CONNECTING) socket.onopen = () => socket.close();
-      else socket.close();
-    },
-  };
+  return socket;
 }

@@ -15,13 +15,33 @@ from sqlalchemy.orm import declarative_base
 log = logging.getLogger("semantiguard.events")
 Base = declarative_base()
 REVIEWS = (None, "false_positive")
-# quoted literals (an unclosed one runs to the end), hex, numbers
-LITERAL = re.compile(r"""'(?:\\.|''|[^'\\])*(?:'|$)|"(?:\\.|""|[^"\\])*(?:"|$)|\b0x[0-9a-f]+\b|\b\d+(?:\.\d+)?\b""",
-                     re.IGNORECASE | re.DOTALL)
+# One left-to-right pass, so a quote inside a comment or a name cannot shift what counts as a literal.
+# /*! and /*+ hold code, so their insides are read like the rest of the statement.
+LITERAL = re.compile(r"""(?P<value>'(?:\\.|''|[^'\\])*'|"(?:\\.|""|[^"\\])*"|\b0x[0-9a-f]+\b|\b\d+(?:\.\d+)?\b)
+    |(?P<name>`(?:``|[^`])*`)
+    |(?P<block>/\*(?![!+]|M!).*?(?:\*/|$))
+    |(?P<line>\#|--(?=[\x00-\x20]|$))[^\n]*
+    |(?P<open>['"`].*)""", re.IGNORECASE | re.DOTALL | re.VERBOSE)
 
 
 def redact(sql: str) -> str:
-    return LITERAL.sub("?", sql)
+    """`sql` without its literals and comment text; only "?" when a backslash leaves the quoting ambiguous."""
+    unclosed = []
+
+    def hide(match):
+        if match["name"]:
+            return match["name"]
+        if match["block"]:
+            return "/*?*/"
+        if match["line"]:
+            return match["line"] + " ?"
+        if match["open"]:
+            unclosed.append(True)
+        return "?"
+
+    clean = LITERAL.sub(hide, sql)
+    # ponytail: NO_BACKSLASH_ESCAPES can still shift quoting that ends up balanced; that needs the server's sql_mode
+    return "?" if unclosed and "\\" in sql else clean
 
 
 class Decision(Base):
