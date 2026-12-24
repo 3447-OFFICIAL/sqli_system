@@ -44,6 +44,7 @@ store: Optional[events.Store] = None
 model_lock = threading.Lock()  # /predict runs in worker threads; the model takes turns
 failed_logins: Dict[str, List[float]] = {}
 MAX_FAILED_LOGINS, FAILED_LOGIN_WINDOW = 5, 60.0
+TOKEN_WAIT = 10.0  # seconds a new live-feed socket has to send its token
 
 
 def load_predictor(kind: str):
@@ -67,8 +68,7 @@ class ConnectionManager:
     def __init__(self):
         self.active_connections: List[WebSocket] = []
 
-    async def connect(self, websocket: WebSocket):
-        await websocket.accept()
+    def connect(self, websocket: WebSocket):
         self.active_connections.append(websocket)
 
     def disconnect(self, websocket: WebSocket):
@@ -114,10 +114,18 @@ async def startup_event():
 
 @app.websocket("/ws/alerts")
 async def websocket_endpoint(websocket: WebSocket):
-    if verify_token(websocket.query_params.get("token")) is None:
+    """The token is the first message: a URL would put it in access logs."""
+    await websocket.accept()
+    try:
+        token = await asyncio.wait_for(websocket.receive_text(), TOKEN_WAIT)
+    except WebSocketDisconnect:
+        return
+    except (asyncio.TimeoutError, KeyError):  # silent, or not a text message
+        token = None
+    if verify_token(token) is None:
         await websocket.close(code=1008)
         return
-    await manager.connect(websocket)
+    manager.connect(websocket)
     try:
         while True:
             await websocket.receive_text()

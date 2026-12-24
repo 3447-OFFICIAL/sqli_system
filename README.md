@@ -77,6 +77,10 @@ A "false positive" mark queues a decision for a person and never changes what is
 use the same `DATABASE_URL` for proxy rows to appear. The API serves the built UI and answers each browser route with
 it (`Dashboard` in `api/main.py`; add a new route there as well as in `src/main.jsx`).
 
+Five failed sign-ins from one address pause sign-in from that address for a minute. Behind a reverse proxy, set
+`FORWARDED_ALLOW_IPS` to the proxy's address as the API sees it (uvicorn reads it) and have the proxy send
+`X-Forwarded-For`; otherwise everyone shares the proxy's address and one guesser can pause the operator too.
+
 The demo's rows are bundled examples (`src/demo/fixtures.js`), and the figures on `/benchmarks` are copied into
 `src/benchmarks/data.js`; `npm test` fails if they differ from `results/`.
 
@@ -118,7 +122,7 @@ npm run dev            # npm run lint, npm test and npm run build check it
 | :--- | :--- |
 | **Dashboard** | `http://localhost:5173` |
 | **API Documentation** | `http://localhost:8000/docs` |
-| **WebSocket Stream** | `ws://localhost:8000/ws/alerts?token=<jwt>` |
+| **WebSocket Stream** | `ws://localhost:8000/ws/alerts` (send the JWT as the first message) |
 
 #### Environment Variables (API Security)
 In development, ephemeral defaults are generated with warnings; in production (`AEGIS_ENV=production`),
