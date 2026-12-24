@@ -43,6 +43,13 @@ class Redaction(unittest.TestCase):
                 with self.subTest(sql=sql):
                     self.assertNotIn(SECRET, events.redact(sql))
 
+    def test_no_lexing_trick_around_code_comments_or_control_characters(self):
+        for sql in [f"SELECT /*+ /*/ ' */ '{SECRET}' -- '",
+                    f"SELECT /*! /*/ ' */ '{SECRET}' /*! /*/ ' */",
+                    f"SELECT 1 --\x7f '\nFROM u WHERE pw='{SECRET}' --\x7f '"]:
+            with self.subTest(sql=sql):
+                self.assertNotIn(SECRET, events.redact(sql))
+
     def test_the_shape_of_an_attack_stays_readable(self):
         self.assertEqual(events.redact("select a from `t` where id = '' or 1=1 -- x"),
                          "select a from `t` where id = ? or ?=? -- ?")
