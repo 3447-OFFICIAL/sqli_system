@@ -36,6 +36,13 @@ class Redaction(unittest.TestCase):
                 with self.subTest(sql=sql):
                     self.assertNotIn(SECRET, events.redact(sql))
 
+    def test_a_line_comment_in_skipped_code_cannot_hide_where_a_literal_starts(self):
+        for opener in ("/*!99999", "/*+", "/*M!"):
+            for comment in ("#", "-- "):
+                sql = f"SELECT {opener} {comment} */ '\n{SECRET}' , ''"
+                with self.subTest(sql=sql):
+                    self.assertNotIn(SECRET, events.redact(sql))
+
     def test_the_shape_of_an_attack_stays_readable(self):
         self.assertEqual(events.redact("select a from `t` where id = '' or 1=1 -- x"),
                          "select a from `t` where id = ? or ?=? -- ?")
