@@ -25,6 +25,7 @@ import pandas as pd
 
 from . import capture
 from .data import skeleton
+from .manifest import write as write_manifest
 
 K = 5
 PER_SHAPE = 50  # training rows taken from one shape, so a few very frequent queries do not dominate
@@ -76,7 +77,8 @@ def validation(name):
 
 def payloads(base):
     """Attack rows of the benchmark's training split that read like something typed into a field."""
-    q = base[(base.split == "train") & (base.label == 1)]["query"].astype(str)
+    keep = (base.split == "train") & (base.label == 1) & (base.get("eval_set", "main") != "stacked")
+    q = base[keep]["query"].astype(str)
     return q[(q.str.len() < 200) & q.str.match(r"""\s*(?:-?\d+|[\w.@%-]{0,20}['"])""")].tolist()
 
 
@@ -197,20 +199,24 @@ def main():
     parser.add_argument("--variants", nargs="+", default=["legitimate", "legitimate_and_attacks",
                                                           "legitimate_and_injected"])
     parser.add_argument("--app", choices=sorted(capture.APPS), default="wordpress")
+    parser.add_argument("--out", help="Result file (default results/live_retrain[_app].json); variants are merged into it")
     parser.add_argument("--injected-ratio", type=float, default=0.5,
                         help="Ratio of synthetic injected attacks to captured benign rows (legitimate_and_injected)")
+    parser.add_argument("--model-out", help="With --final: folder for the model (default data/models/semantiguard_live[_app])")
     args = parser.parse_args()
     capture.use(args.app)
-    assert not (args.final and args.app != "wordpress"), "--final saves the WordPress model only"
     live, base = captured(), data.build(0)
     fold = folds(live, K, 0)
     if args.final:
-        system, _, _ = train(base, additions(live, np.ones(len(live), bool), "legitimate_and_attacks"))
-        system.save(MODEL_DIR)
-        print("saved", MODEL_DIR)
+        system, _, _ = train(base, additions(live, np.ones(len(live), bool), "legitimate_and_injected", base,
+                                             injected_ratio=args.injected_ratio))
+        folder = args.model_out or (MODEL_DIR if args.app == "wordpress" else f"{MODEL_DIR}_{args.app}")
+        system.save(folder)
+        write_manifest(folder, app=args.app, variant="legitimate_and_injected")
+        print("saved", folder)
         return
     suffix = "" if args.app == "wordpress" else "_" + args.app
-    result = os.path.join("results", f"live_retrain{suffix}.json")
+    result = args.out or os.path.join("results", f"live_retrain{suffix}.json")
     kept = {}
     if os.path.exists(result):
         with open(result) as handle:

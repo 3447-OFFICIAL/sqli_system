@@ -1,0 +1,1151 @@
+{
+  "commit": "a98a1a0-dirty",
+  "seeds": 1,
+  "context": "simulated",
+  "endpoints": "simulated",
+  "mean_std": {
+    "semantiguard": {
+      "accuracy": [
+        0.9938632378725891,
+        0.0
+      ],
+      "f1": [
+        0.9949238578680203,
+        0.0
+      ],
+      "auc": [
+        0.9990472278746851,
+        0.0
+      ],
+      "fpr": [
+        0.004816598740274175,
+        0.0
+      ],
+      "detected_classic": [
+        0.9792477302204928,
+        0.0
+      ],
+      "detected_advanced": [
+        1.0,
+        0.0
+      ],
+      "detected_obfuscated": [
+        0.9955522609340252,
+        0.0
+      ],
+      "detected_second_order": [
+        0.9896296296296296,
+        0.0
+      ],
+      "detected_zero_day": [
+        0.9521812080536913,
+        0.0
+      ],
+      "detected_heldout_mutation": [
+        0.9944444444444445,
+        0.0
+      ],
+      "fpr_heldout_mutation": [
+        0.016666666666666666,
+        0.0
+      ],
+      "detected_stacked": [
+        0.9644444444444444,
+        0.0
+      ],
+      "fpr_stacked": [
+        0.014814814814814815,
+        0.0
+      ]
+    },
+    "ablation_no_imd": {
+      "accuracy": [
+        0.9931326709526592,
+        0.0
+      ],
+      "f1": [
+        0.9943147453731704,
+        0.0
+      ],
+      "auc": [
+        0.9986520495684637,
+        0.0
+      ],
+      "fpr": [
+        0.00444609114486847,
+        0.0
+      ],
+      "detected_classic": [
+        0.9753566796368353,
+        0.0
+      ],
+      "detected_advanced": [
+        0.9992592592592593,
+        0.0
+      ],
+      "detected_obfuscated": [
+        0.9948109710896961,
+        0.0
+      ],
+      "detected_second_order": [
+        0.9881481481481481,
+        0.0
+      ],
+      "detected_zero_day": [
+        0.9446308724832215,
+        0.0
+      ],
+      "detected_heldout_mutation": [
+        0.9944444444444445,
+        0.0
+      ],
+      "fpr_heldout_mutation": [
+        0.01,
+        0.0
+      ],
+      "detected_stacked": [
+        0.96,
+        0.0
+      ],
+      "fpr_stacked": [
+        0.014814814814814815,
+        0.0
+      ]
+    },
+    "sqlbert_alone": {
+      "accuracy": [
+        0.9926943308007014,
+        0.0
+      ],
+      "f1": [
+        0.9939540507859734,
+        0.0
+      ],
+      "auc": [
+        0.997523722095169,
+        0.0
+      ],
+      "fpr": [
+        0.005557613931085587,
+        0.0
+      ],
+      "detected_classic": [
+        0.9753566796368353,
+        0.0
+      ],
+      "detected_advanced": [
+        0.9992592592592593,
+        0.0
+      ],
+      "detected_obfuscated": [
+        0.9948109710896961,
+        0.0
+      ],
+      "detected_second_order": [
+        0.9881481481481481,
+        0.0
+      ],
+      "detected_zero_day": [
+        0.9429530201342282,
+        0.0
+      ],
+      "detected_heldout_mutation": [
+        0.9944444444444445,
+        0.0
+      ],
+      "fpr_heldout_mutation": [
+        0.01,
+        0.0
+      ],
+      "detected_stacked": [
+        0.9555555555555556,
+        0.0
+      ],
+      "fpr_stacked": [
+        0.022222222222222223,
+        0.0
+      ]
+    },
+    "lightgbm_160_alone": {
+      "accuracy": [
+        0.9934248977206313,
+        0.0
+      ],
+      "f1": [
+        0.9945593035908596,
+        0.0
+      ],
+      "auc": [
+        0.9989314274911273,
+        0.0
+      ],
+      "fpr": [
+        0.004816598740274175,
+        0.0
+      ],
+      "detected_classic": [
+        0.9779507133592736,
+        0.0
+      ],
+      "detected_advanced": [
+        0.9992592592592593,
+        0.0
+      ],
+      "detected_obfuscated": [
+        0.9948109710896961,
+        0.0
+      ],
+      "detected_second_order": [
+        0.9896296296296296,
+        0.0
+      ],
+      "detected_zero_day": [
+        0.9362416107382551,
+        0.0
+      ],
+      "detected_heldout_mutation": [
+        0.9944444444444445,
+        0.0
+      ],
+      "fpr_heldout_mutation": [
+        0.013333333333333334,
+        0.0
+      ],
+      "detected_stacked": [
+        0.9466666666666667,
+        0.0
+      ],
+      "fpr_stacked": [
+        0.014814814814814815,
+        0.0
+      ]
+    },
+    "ablation_no_ast_features": {
+      "accuracy": [
+        0.9938632378725891,
+        0.0
+      ],
+      "f1": [
+        0.9949238578680203,
+        0.0
+      ],
+      "auc": [
+        0.9990472278746851,
+        0.0
+      ],
+      "fpr": [
+        0.004816598740274175,
+        0.0
+      ],
+      "detected_classic": [
+        0.9792477302204928,
+        0.0
+      ],
+      "detected_advanced": [
+        1.0,
+        0.0
+      ],
+      "detected_obfuscated": [
+        0.9955522609340252,
+        0.0
+      ],
+      "detected_second_order": [
+        0.9896296296296296,
+        0.0
+      ],
+      "detected_zero_day": [
+        0.9521812080536913,
+        0.0
+      ],
+      "detected_heldout_mutation": [
+        0.9944444444444445,
+        0.0
+      ],
+      "fpr_heldout_mutation": [
+        0.016666666666666666,
+        0.0
+      ],
+      "detected_stacked": [
+        0.9644444444444444,
+        0.0
+      ],
+      "fpr_stacked": [
+        0.014814814814814815,
+        0.0
+      ]
+    },
+    "ablation_no_semantic_features": {
+      "accuracy": [
+        0.9918176504967855,
+        0.0
+      ],
+      "f1": [
+        0.9932497589199615,
+        0.0
+      ],
+      "auc": [
+        0.9991695981757976,
+        0.0
+      ],
+      "fpr": [
+        0.01148573545757688,
+        0.0
+      ],
+      "detected_classic": [
+        0.980544747081712,
+        0.0
+      ],
+      "detected_advanced": [
+        1.0,
+        0.0
+      ],
+      "detected_obfuscated": [
+        0.9970348406226834,
+        0.0
+      ],
+      "detected_second_order": [
+        0.9911111111111112,
+        0.0
+      ],
+      "detected_zero_day": [
+        0.9765100671140939,
+        0.0
+      ],
+      "detected_heldout_mutation": [
+        0.9955555555555555,
+        0.0
+      ],
+      "fpr_heldout_mutation": [
+        0.02,
+        0.0
+      ],
+      "detected_stacked": [
+        0.9866666666666667,
+        0.0
+      ],
+      "fpr_stacked": [
+        0.02962962962962963,
+        0.0
+      ]
+    },
+    "ablation_no_gmm_features": {
+      "accuracy": [
+        0.9929865575686733,
+        0.0
+      ],
+      "f1": [
+        0.9941944847605225,
+        0.0
+      ],
+      "auc": [
+        0.9990306019608746,
+        0.0
+      ],
+      "fpr": [
+        0.004816598740274175,
+        0.0
+      ],
+      "detected_classic": [
+        0.9753566796368353,
+        0.0
+      ],
+      "detected_advanced": [
+        0.9992592592592593,
+        0.0
+      ],
+      "detected_obfuscated": [
+        0.9948109710896961,
+        0.0
+      ],
+      "detected_second_order": [
+        0.9881481481481481,
+        0.0
+      ],
+      "detected_zero_day": [
+        0.9463087248322147,
+        0.0
+      ],
+      "detected_heldout_mutation": [
+        0.9944444444444445,
+        0.0
+      ],
+      "fpr_heldout_mutation": [
+        0.01,
+        0.0
+      ],
+      "detected_stacked": [
+        0.9555555555555556,
+        0.0
+      ],
+      "fpr_stacked": [
+        0.014814814814814815,
+        0.0
+      ]
+    },
+    "ablation_no_context_features": {
+      "accuracy": [
+        0.9938632378725891,
+        0.0
+      ],
+      "f1": [
+        0.9949238578680203,
+        0.0
+      ],
+      "auc": [
+        0.9990454401420173,
+        0.0
+      ],
+      "fpr": [
+        0.004816598740274175,
+        0.0
+      ],
+      "detected_classic": [
+        0.9792477302204928,
+        0.0
+      ],
+      "detected_advanced": [
+        1.0,
+        0.0
+      ],
+      "detected_obfuscated": [
+        0.9955522609340252,
+        0.0
+      ],
+      "detected_second_order": [
+        0.9896296296296296,
+        0.0
+      ],
+      "detected_zero_day": [
+        0.9521812080536913,
+        0.0
+      ],
+      "detected_heldout_mutation": [
+        0.9944444444444445,
+        0.0
+      ],
+      "fpr_heldout_mutation": [
+        0.016666666666666666,
+        0.0
+      ],
+      "detected_stacked": [
+        0.9644444444444444,
+        0.0
+      ],
+      "fpr_stacked": [
+        0.014814814814814815,
+        0.0
+      ]
+    },
+    "lightgbm_only_baseline": {
+      "accuracy": [
+        0.8625073056691993,
+        0.0
+      ],
+      "f1": [
+        0.8878025515679027,
+        0.0
+      ],
+      "auc": [
+        0.9408552781242752,
+        0.0
+      ],
+      "fpr": [
+        0.1922934420155613,
+        0.0
+      ],
+      "detected_classic": [
+        0.8287937743190662,
+        0.0
+      ],
+      "detected_advanced": [
+        0.9214814814814815,
+        0.0
+      ],
+      "detected_obfuscated": [
+        0.9117865085248332,
+        0.0
+      ],
+      "detected_second_order": [
+        0.9037037037037037,
+        0.0
+      ],
+      "detected_zero_day": [
+        0.8498322147651006,
+        0.0
+      ],
+      "detected_heldout_mutation": [
+        0.8388888888888889,
+        0.0
+      ],
+      "fpr_heldout_mutation": [
+        0.24333333333333335,
+        0.0
+      ],
+      "detected_stacked": [
+        0.7155555555555555,
+        0.0
+      ],
+      "fpr_stacked": [
+        0.25925925925925924,
+        0.0
+      ]
+    },
+    "semantiguard_val_tuned": {
+      "accuracy": [
+        0.9932787843366452,
+        0.0
+      ],
+      "f1": [
+        0.9944471269917914,
+        0.0
+      ],
+      "auc": [
+        0.9990337304930432,
+        0.0
+      ],
+      "fpr": [
+        0.007410151908114116,
+        0.0
+      ],
+      "detected_classic": [
+        0.9831387808041504,
+        0.0
+      ],
+      "detected_advanced": [
+        0.9992592592592593,
+        0.0
+      ],
+      "detected_obfuscated": [
+        0.9962935507783544,
+        0.0
+      ],
+      "detected_second_order": [
+        0.9896296296296296,
+        0.0
+      ],
+      "detected_zero_day": [
+        0.9681208053691275,
+        0.0
+      ],
+      "detected_heldout_mutation": [
+        0.9955555555555555,
+        0.0
+      ],
+      "fpr_heldout_mutation": [
+        0.023333333333333334,
+        0.0
+      ],
+      "detected_stacked": [
+        0.9644444444444444,
+        0.0
+      ],
+      "fpr_stacked": [
+        0.014814814814814815,
+        0.0
+      ]
+    },
+    "ablation_plain_bert": {
+      "accuracy": [
+        0.9950321449444769,
+        0.0
+      ],
+      "f1": [
+        0.9958907420836355,
+        0.0
+      ],
+      "auc": [
+        0.9995491338211757,
+        0.0
+      ],
+      "fpr": [
+        0.0033345683586513525,
+        0.0
+      ],
+      "detected_classic": [
+        0.9857328145265889,
+        0.0
+      ],
+      "detected_advanced": [
+        0.9992592592592593,
+        0.0
+      ],
+      "detected_obfuscated": [
+        0.9955522609340252,
+        0.0
+      ],
+      "detected_second_order": [
+        0.9896296296296296,
+        0.0
+      ],
+      "detected_zero_day": [
+        0.9572147651006712,
+        0.0
+      ],
+      "detected_heldout_mutation": [
+        0.9933333333333333,
+        0.0
+      ],
+      "fpr_heldout_mutation": [
+        0.016666666666666666,
+        0.0
+      ],
+      "detected_stacked": [
+        0.9733333333333334,
+        0.0
+      ],
+      "fpr_stacked": [
+        0.014814814814814815,
+        0.0
+      ]
+    },
+    "random_forest": {
+      "accuracy": [
+        0.9807130333138515,
+        0.0
+      ],
+      "f1": [
+        0.9839337877312561,
+        0.0
+      ],
+      "auc": [
+        0.9959104274424116,
+        0.0
+      ],
+      "fpr": [
+        0.010744720266765468,
+        0.0
+      ],
+      "detected_classic": [
+        0.933852140077821,
+        0.0
+      ],
+      "detected_advanced": [
+        0.9985185185185185,
+        0.0
+      ],
+      "detected_obfuscated": [
+        0.9822090437361009,
+        0.0
+      ],
+      "detected_second_order": [
+        0.9614814814814815,
+        0.0
+      ],
+      "detected_zero_day": [
+        0.8682885906040269,
+        0.0
+      ],
+      "detected_heldout_mutation": [
+        0.9355555555555556,
+        0.0
+      ],
+      "fpr_heldout_mutation": [
+        0.016666666666666666,
+        0.0
+      ],
+      "detected_stacked": [
+        0.6888888888888889,
+        0.0
+      ],
+      "fpr_stacked": [
+        0.014814814814814815,
+        0.0
+      ]
+    },
+    "lstm": {
+      "accuracy": [
+        0.9376095850379895,
+        0.0
+      ],
+      "f1": [
+        0.9480598467339739,
+        0.0
+      ],
+      "auc": [
+        0.977035322468984,
+        0.0
+      ],
+      "fpr": [
+        0.06632085957762134,
+        0.0
+      ],
+      "detected_classic": [
+        0.85473411154345,
+        0.0
+      ],
+      "detected_advanced": [
+        0.9785185185185186,
+        0.0
+      ],
+      "detected_obfuscated": [
+        0.9503335804299481,
+        0.0
+      ],
+      "detected_second_order": [
+        0.9407407407407408,
+        0.0
+      ],
+      "detected_zero_day": [
+        0.697986577181208,
+        0.0
+      ],
+      "detected_heldout_mutation": [
+        0.9366666666666666,
+        0.0
+      ],
+      "fpr_heldout_mutation": [
+        0.07,
+        0.0
+      ],
+      "detected_stacked": [
+        0.4088888888888889,
+        0.0
+      ],
+      "fpr_stacked": [
+        0.16296296296296298,
+        0.0
+      ]
+    },
+    "previous_ensemble": {
+      "accuracy": [
+        0.9830508474576272,
+        0.0
+      ],
+      "f1": [
+        0.9858571080224335,
+        0.0
+      ],
+      "auc": [
+        0.9970810347933002,
+        0.0
+      ],
+      "fpr": [
+        0.005187106335679882,
+        0.0
+      ],
+      "detected_classic": [
+        0.9312581063553826,
+        0.0
+      ],
+      "detected_advanced": [
+        0.9985185185185185,
+        0.0
+      ],
+      "detected_obfuscated": [
+        0.9829503335804299,
+        0.0
+      ],
+      "detected_second_order": [
+        0.9644444444444444,
+        0.0
+      ],
+      "detected_zero_day": [
+        0.9286912751677853,
+        0.0
+      ],
+      "detected_heldout_mutation": [
+        0.94,
+        0.0
+      ],
+      "fpr_heldout_mutation": [
+        0.006666666666666667,
+        0.0
+      ],
+      "detected_stacked": [
+        0.7422222222222222,
+        0.0
+      ],
+      "fpr_stacked": [
+        0.014814814814814815,
+        0.0
+      ]
+    },
+    "signature_rules": {
+      "accuracy": [
+        0.640853302162478,
+        0.0
+      ],
+      "f1": [
+        0.6297077432961735,
+        0.0
+      ],
+      "auc": [
+        0.6774536966065706,
+        0.0
+      ],
+      "fpr": [
+        0.14931456094849943,
+        0.0
+      ],
+      "detected_classic": [
+        0.4487678339818418,
+        0.0
+      ],
+      "detected_advanced": [
+        0.6318518518518519,
+        0.0
+      ],
+      "detected_obfuscated": [
+        0.385470719051149,
+        0.0
+      ],
+      "detected_second_order": [
+        0.5496296296296296,
+        0.0
+      ],
+      "detected_zero_day": [
+        0.7843959731543624,
+        0.0
+      ],
+      "detected_heldout_mutation": [
+        0.2788888888888889,
+        0.0
+      ],
+      "fpr_heldout_mutation": [
+        0.18,
+        0.0
+      ],
+      "detected_stacked": [
+        0.6622222222222223,
+        0.0
+      ],
+      "fpr_stacked": [
+        0.45925925925925926,
+        0.0
+      ]
+    },
+    "modsecurity_crs_3.3": {
+      "accuracy": [
+        0.7345119812974868,
+        0.0
+      ],
+      "f1": [
+        0.7959114905088173,
+        0.0
+      ],
+      "auc": [
+        0.7022990242108166,
+        0.0
+      ],
+      "fpr": [
+        0.4501667284179326,
+        0.0
+      ],
+      "detected_classic": [
+        0.8534370946822308,
+        0.0
+      ],
+      "detected_advanced": [
+        0.9866666666666667,
+        0.0
+      ],
+      "detected_obfuscated": [
+        0.8361749444032617,
+        0.0
+      ],
+      "detected_second_order": [
+        0.6296296296296297,
+        0.0
+      ],
+      "detected_zero_day": [
+        0.9035234899328859,
+        0.0
+      ],
+      "detected_heldout_mutation": [
+        0.95,
+        0.0
+      ],
+      "fpr_heldout_mutation": [
+        0.44333333333333336,
+        0.0
+      ],
+      "detected_stacked": [
+        0.7911111111111111,
+        0.0
+      ],
+      "fpr_stacked": [
+        0.674074074074074,
+        0.0
+      ]
+    }
+  },
+  "info": [
+    {
+      "rows": 49937,
+      "train_a": 20122,
+      "train_b": 13075,
+      "sqlbert_intent_macro_f1": 0.9817071884486764,
+      "sqlbert_train_seconds": 179.45321798324585,
+      "cold_endpoints": [
+        "admin",
+        "jobs",
+        "unknown"
+      ],
+      "alpha": 0.5,
+      "endpoint_counts": {
+        "lookup": 645,
+        "search": 648,
+        "reports": 951,
+        "catalogue": 1213,
+        "create": 763,
+        "edit": 626,
+        "admin": 53,
+        "jobs": 94,
+        "form": 3232
+      },
+      "auc_gmm_alone": 0.9949296326075288,
+      "auc_mismatch_alone": 0.9961797046755019,
+      "tuned": {
+        "lgbm_weight": 0.9500000000000001,
+        "alpha": 0.5,
+        "threshold": 0.44999999999999996
+      },
+      "plain_bert_intent_macro_f1": 0.9251606627936688,
+      "plain_bert_train_seconds": 209.0490598678589
+    }
+  ],
+  "runs": [
+    {
+      "semantiguard": {
+        "accuracy": 0.9938632378725891,
+        "f1": 0.9949238578680203,
+        "auc": 0.9990472278746851,
+        "fpr": 0.004816598740274175,
+        "detected_classic": 0.9792477302204928,
+        "detected_advanced": 1.0,
+        "detected_obfuscated": 0.9955522609340252,
+        "detected_second_order": 0.9896296296296296,
+        "detected_zero_day": 0.9521812080536913,
+        "detected_heldout_mutation": 0.9944444444444445,
+        "fpr_heldout_mutation": 0.016666666666666666,
+        "detected_stacked": 0.9644444444444444,
+        "fpr_stacked": 0.014814814814814815
+      },
+      "ablation_no_imd": {
+        "accuracy": 0.9931326709526592,
+        "f1": 0.9943147453731704,
+        "auc": 0.9986520495684637,
+        "fpr": 0.00444609114486847,
+        "detected_classic": 0.9753566796368353,
+        "detected_advanced": 0.9992592592592593,
+        "detected_obfuscated": 0.9948109710896961,
+        "detected_second_order": 0.9881481481481481,
+        "detected_zero_day": 0.9446308724832215,
+        "detected_heldout_mutation": 0.9944444444444445,
+        "fpr_heldout_mutation": 0.01,
+        "detected_stacked": 0.96,
+        "fpr_stacked": 0.014814814814814815
+      },
+      "sqlbert_alone": {
+        "accuracy": 0.9926943308007014,
+        "f1": 0.9939540507859734,
+        "auc": 0.997523722095169,
+        "fpr": 0.005557613931085587,
+        "detected_classic": 0.9753566796368353,
+        "detected_advanced": 0.9992592592592593,
+        "detected_obfuscated": 0.9948109710896961,
+        "detected_second_order": 0.9881481481481481,
+        "detected_zero_day": 0.9429530201342282,
+        "detected_heldout_mutation": 0.9944444444444445,
+        "fpr_heldout_mutation": 0.01,
+        "detected_stacked": 0.9555555555555556,
+        "fpr_stacked": 0.022222222222222223
+      },
+      "lightgbm_160_alone": {
+        "accuracy": 0.9934248977206313,
+        "f1": 0.9945593035908596,
+        "auc": 0.9989314274911273,
+        "fpr": 0.004816598740274175,
+        "detected_classic": 0.9779507133592736,
+        "detected_advanced": 0.9992592592592593,
+        "detected_obfuscated": 0.9948109710896961,
+        "detected_second_order": 0.9896296296296296,
+        "detected_zero_day": 0.9362416107382551,
+        "detected_heldout_mutation": 0.9944444444444445,
+        "fpr_heldout_mutation": 0.013333333333333334,
+        "detected_stacked": 0.9466666666666667,
+        "fpr_stacked": 0.014814814814814815
+      },
+      "ablation_no_ast_features": {
+        "accuracy": 0.9938632378725891,
+        "f1": 0.9949238578680203,
+        "auc": 0.9990472278746851,
+        "fpr": 0.004816598740274175,
+        "detected_classic": 0.9792477302204928,
+        "detected_advanced": 1.0,
+        "detected_obfuscated": 0.9955522609340252,
+        "detected_second_order": 0.9896296296296296,
+        "detected_zero_day": 0.9521812080536913,
+        "detected_heldout_mutation": 0.9944444444444445,
+        "fpr_heldout_mutation": 0.016666666666666666,
+        "detected_stacked": 0.9644444444444444,
+        "fpr_stacked": 0.014814814814814815
+      },
+      "ablation_no_semantic_features": {
+        "accuracy": 0.9918176504967855,
+        "f1": 0.9932497589199615,
+        "auc": 0.9991695981757976,
+        "fpr": 0.01148573545757688,
+        "detected_classic": 0.980544747081712,
+        "detected_advanced": 1.0,
+        "detected_obfuscated": 0.9970348406226834,
+        "detected_second_order": 0.9911111111111112,
+        "detected_zero_day": 0.9765100671140939,
+        "detected_heldout_mutation": 0.9955555555555555,
+        "fpr_heldout_mutation": 0.02,
+        "detected_stacked": 0.9866666666666667,
+        "fpr_stacked": 0.02962962962962963
+      },
+      "ablation_no_gmm_features": {
+        "accuracy": 0.9929865575686733,
+        "f1": 0.9941944847605225,
+        "auc": 0.9990306019608746,
+        "fpr": 0.004816598740274175,
+        "detected_classic": 0.9753566796368353,
+        "detected_advanced": 0.9992592592592593,
+        "detected_obfuscated": 0.9948109710896961,
+        "detected_second_order": 0.9881481481481481,
+        "detected_zero_day": 0.9463087248322147,
+        "detected_heldout_mutation": 0.9944444444444445,
+        "fpr_heldout_mutation": 0.01,
+        "detected_stacked": 0.9555555555555556,
+        "fpr_stacked": 0.014814814814814815
+      },
+      "ablation_no_context_features": {
+        "accuracy": 0.9938632378725891,
+        "f1": 0.9949238578680203,
+        "auc": 0.9990454401420173,
+        "fpr": 0.004816598740274175,
+        "detected_classic": 0.9792477302204928,
+        "detected_advanced": 1.0,
+        "detected_obfuscated": 0.9955522609340252,
+        "detected_second_order": 0.9896296296296296,
+        "detected_zero_day": 0.9521812080536913,
+        "detected_heldout_mutation": 0.9944444444444445,
+        "fpr_heldout_mutation": 0.016666666666666666,
+        "detected_stacked": 0.9644444444444444,
+        "fpr_stacked": 0.014814814814814815
+      },
+      "lightgbm_only_baseline": {
+        "accuracy": 0.8625073056691993,
+        "f1": 0.8878025515679027,
+        "auc": 0.9408552781242752,
+        "fpr": 0.1922934420155613,
+        "detected_classic": 0.8287937743190662,
+        "detected_advanced": 0.9214814814814815,
+        "detected_obfuscated": 0.9117865085248332,
+        "detected_second_order": 0.9037037037037037,
+        "detected_zero_day": 0.8498322147651006,
+        "detected_heldout_mutation": 0.8388888888888889,
+        "fpr_heldout_mutation": 0.24333333333333335,
+        "detected_stacked": 0.7155555555555555,
+        "fpr_stacked": 0.25925925925925924
+      },
+      "semantiguard_val_tuned": {
+        "accuracy": 0.9932787843366452,
+        "f1": 0.9944471269917914,
+        "auc": 0.9990337304930432,
+        "fpr": 0.007410151908114116,
+        "detected_classic": 0.9831387808041504,
+        "detected_advanced": 0.9992592592592593,
+        "detected_obfuscated": 0.9962935507783544,
+        "detected_second_order": 0.9896296296296296,
+        "detected_zero_day": 0.9681208053691275,
+        "detected_heldout_mutation": 0.9955555555555555,
+        "fpr_heldout_mutation": 0.023333333333333334,
+        "detected_stacked": 0.9644444444444444,
+        "fpr_stacked": 0.014814814814814815
+      },
+      "ablation_plain_bert": {
+        "accuracy": 0.9950321449444769,
+        "f1": 0.9958907420836355,
+        "auc": 0.9995491338211757,
+        "fpr": 0.0033345683586513525,
+        "detected_classic": 0.9857328145265889,
+        "detected_advanced": 0.9992592592592593,
+        "detected_obfuscated": 0.9955522609340252,
+        "detected_second_order": 0.9896296296296296,
+        "detected_zero_day": 0.9572147651006712,
+        "detected_heldout_mutation": 0.9933333333333333,
+        "fpr_heldout_mutation": 0.016666666666666666,
+        "detected_stacked": 0.9733333333333334,
+        "fpr_stacked": 0.014814814814814815
+      },
+      "random_forest": {
+        "accuracy": 0.9807130333138515,
+        "f1": 0.9839337877312561,
+        "auc": 0.9959104274424116,
+        "fpr": 0.010744720266765468,
+        "detected_classic": 0.933852140077821,
+        "detected_advanced": 0.9985185185185185,
+        "detected_obfuscated": 0.9822090437361009,
+        "detected_second_order": 0.9614814814814815,
+        "detected_zero_day": 0.8682885906040269,
+        "detected_heldout_mutation": 0.9355555555555556,
+        "fpr_heldout_mutation": 0.016666666666666666,
+        "detected_stacked": 0.6888888888888889,
+        "fpr_stacked": 0.014814814814814815
+      },
+      "lstm": {
+        "accuracy": 0.9376095850379895,
+        "f1": 0.9480598467339739,
+        "auc": 0.977035322468984,
+        "fpr": 0.06632085957762134,
+        "detected_classic": 0.85473411154345,
+        "detected_advanced": 0.9785185185185186,
+        "detected_obfuscated": 0.9503335804299481,
+        "detected_second_order": 0.9407407407407408,
+        "detected_zero_day": 0.697986577181208,
+        "detected_heldout_mutation": 0.9366666666666666,
+        "fpr_heldout_mutation": 0.07,
+        "detected_stacked": 0.4088888888888889,
+        "fpr_stacked": 0.16296296296296298
+      },
+      "previous_ensemble": {
+        "accuracy": 0.9830508474576272,
+        "f1": 0.9858571080224335,
+        "auc": 0.9970810347933002,
+        "fpr": 0.005187106335679882,
+        "detected_classic": 0.9312581063553826,
+        "detected_advanced": 0.9985185185185185,
+        "detected_obfuscated": 0.9829503335804299,
+        "detected_second_order": 0.9644444444444444,
+        "detected_zero_day": 0.9286912751677853,
+        "detected_heldout_mutation": 0.94,
+        "fpr_heldout_mutation": 0.006666666666666667,
+        "detected_stacked": 0.7422222222222222,
+        "fpr_stacked": 0.014814814814814815
+      },
+      "signature_rules": {
+        "accuracy": 0.640853302162478,
+        "f1": 0.6297077432961735,
+        "auc": 0.6774536966065706,
+        "fpr": 0.14931456094849943,
+        "detected_classic": 0.4487678339818418,
+        "detected_advanced": 0.6318518518518519,
+        "detected_obfuscated": 0.385470719051149,
+        "detected_second_order": 0.5496296296296296,
+        "detected_zero_day": 0.7843959731543624,
+        "detected_heldout_mutation": 0.2788888888888889,
+        "fpr_heldout_mutation": 0.18,
+        "detected_stacked": 0.6622222222222223,
+        "fpr_stacked": 0.45925925925925926
+      },
+      "modsecurity_crs_3.3": {
+        "accuracy": 0.7345119812974868,
+        "f1": 0.7959114905088173,
+        "auc": 0.7022990242108166,
+        "fpr": 0.4501667284179326,
+        "detected_classic": 0.8534370946822308,
+        "detected_advanced": 0.9866666666666667,
+        "detected_obfuscated": 0.8361749444032617,
+        "detected_second_order": 0.6296296296296297,
+        "detected_zero_day": 0.9035234899328859,
+        "detected_heldout_mutation": 0.95,
+        "fpr_heldout_mutation": 0.44333333333333336,
+        "detected_stacked": 0.7911111111111111,
+        "fpr_stacked": 0.674074074074074
+      }
+    }
+  ]
+}

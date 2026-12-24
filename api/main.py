@@ -1,65 +1,67 @@
-from fastapi import FastAPI, Depends, HTTPException, Request, status, WebSocket, WebSocketDisconnect
-from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy.orm import Session
-from pydantic import BaseModel
-from typing import List, Dict, Any
+import asyncio
 import json
-import time
-
-
-from .auth import authenticate_user, create_access_token, get_current_user, verify_token, ACCESS_TOKEN_EXPIRE_MINUTES, timedelta, FAKE_USERS_DB
-from .database import init_db, get_db, QueryLog
-import sys
+import logging
 import os
+import re
+import threading
+import time
+from typing import Dict, List, Optional
 
-# Add parent directory to sys.path to allow importing from model
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from model.ensemble import SQLiEnsemblePredictor
+from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.security import OAuth2PasswordRequestForm
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+from starlette.datastructures import Headers
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
 from model.validation import StructuralIntegrityCheck
+from semantiguard import events, manifest
 
-# Rate Limiting (bounded in-memory cache; use Redis/SlowAPI for multi-worker deployments)
+from .auth import (ACCESS_TOKEN_EXPIRE_MINUTES, authenticate_user, create_access_token, get_current_user,
+                   timedelta, verify_token)
+from .database import DATABASE_URL
+
+log = logging.getLogger("aegis.api")
+
+# Rate limiting (bounded in-memory cache; use a shared store for multi-worker deployments)
 request_history: Dict[str, float] = {}
 RATE_LIMIT_SECONDS = float(os.getenv("RATE_LIMIT_SECONDS", "1.0"))
 MAX_RATE_LIMIT_ENTRIES = 4096
 MAX_PAYLOAD_SIZE = int(os.getenv("MAX_PAYLOAD_SIZE", "2048"))
-
-from fastapi.middleware.cors import CORSMiddleware
+RETENTION_DAYS = int(os.getenv("AEGIS_RETENTION_DAYS", "30"))
 
 app = FastAPI(title="Semantic-Aware SQL Injection Detection API")
 
-# Configure explicit CORS origins (avoid wildcard '*' with credentials)
 _default_origins = "http://localhost:5173,http://127.0.0.1:5173"
 ALLOWED_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", _default_origins).split(",") if o.strip()]
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
-)
+app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_credentials=True,
+                   allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
 
 predictor = None
-sic = StructuralIntegrityCheck() # Single global instance for high performance
+store: Optional[events.Store] = None
+model_lock = threading.Lock()  # /predict runs in worker threads; the model takes turns
+failed_logins: Dict[str, List[float]] = {}
+MAX_FAILED_LOGINS, FAILED_LOGIN_WINDOW = 5, 60.0
 
-@app.on_event("startup")
-def startup_event():
-    global predictor
-    init_db()
-    try:
-        from . import semantic_predictor
 
-        if semantic_predictor.available():
-            predictor = semantic_predictor.SemanticPredictor()
-            print("Detector: SQL-SemantiGuard")
-            return
-    except Exception as e:
-        print(f"Warning: SQL-SemantiGuard failed to load, using the older ensemble. {e}")
+def load_predictor(kind: str):
+    """The detector that was asked for, or no start at all: never a silent swap for a weaker one."""
+    if kind == "ensemble":
+        from model.ensemble import SQLiEnsemblePredictor  # imports TensorFlow, so only when chosen
+        loaded = SQLiEnsemblePredictor()
+        loaded.name, loaded.version = "ensemble", "saved_models"
+        return loaded
+    if kind != "semantiguard":
+        raise RuntimeError(f"AEGIS_DETECTOR must be 'semantiguard' or 'ensemble', not {kind!r}")
     try:
-        predictor = SQLiEnsemblePredictor()
-        print("Detector: older ensemble")
-    except Exception as e:
-        print(f"Warning: Predictor failed to load on startup. {e}")
+        from .semantic_predictor import SemanticPredictor
+        return SemanticPredictor(manifest.MODEL_DIR)
+    except Exception as error:
+        raise RuntimeError(f"SQL-SemantiGuard cannot load from {manifest.MODEL_DIR}: {error}. Put the model there "
+                           "(AEGIS_MODEL_DIR) or set AEGIS_DETECTOR=ensemble to run the older one.") from error
+
 
 class ConnectionManager:
     def __init__(self):
@@ -80,12 +82,39 @@ class ConnectionManager:
             except Exception:
                 self.disconnect(connection)
 
+
 manager = ConnectionManager()
+
+
+async def stream_decisions():
+    """Push every new row, whether the API or the proxy wrote it, to the connected dashboards."""
+    last = None
+    while True:
+        try:
+            if last is None:
+                newest = await asyncio.to_thread(store.latest, 1)
+                last = newest[0]["id"] if newest else 0
+            for row in await asyncio.to_thread(store.after, last):
+                last = row["id"]
+                await manager.broadcast(json.dumps(row))
+        except Exception:
+            log.warning("cannot read the decision log", exc_info=True)
+        await asyncio.sleep(1)
+
+
+@app.on_event("startup")
+async def startup_event():
+    global predictor, store
+    predictor = load_predictor(os.getenv("AEGIS_DETECTOR", "semantiguard"))
+    store = events.Store(DATABASE_URL, RETENTION_DAYS)
+    store.purge()
+    app.state.stream = asyncio.create_task(stream_decisions())
+    print(f"Detector: {predictor.name} (model {predictor.version})")
+
 
 @app.websocket("/ws/alerts")
 async def websocket_endpoint(websocket: WebSocket):
-    token = websocket.query_params.get("token")
-    if verify_token(token) is None:
+    if verify_token(websocket.query_params.get("token")) is None:
         await websocket.close(code=1008)
         return
     await manager.connect(websocket)
@@ -101,7 +130,9 @@ class QueryRequest(BaseModel):
     source_ip: str = "192.168.1.105"
     endpoint: str = "/login"
 
+
 class QueryResponse(BaseModel):
+    id: int
     prediction: int
     confidence: float
     risk_level: str
@@ -109,128 +140,143 @@ class QueryResponse(BaseModel):
     attack_type: str = "Normal"
     keywords: List[str] = []
     consensus_data: Dict[str, float] = {}
+    decided_by: str
+    model_version: str
+    latency_ms: float
+
 
 class Token(BaseModel):
     access_token: str
     token_type: str
 
-# authenticate_user is now imported from .auth
 
 @app.post("/token", response_model=Token)
-async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends()):
+def login_for_access_token(request: Request, form_data: OAuth2PasswordRequestForm = Depends()):
+    client, now = request.client.host if request.client else "unknown", time.time()
+    recent = [t for t in failed_logins.get(client, []) if now - t < FAILED_LOGIN_WINDOW]
+    if len(recent) >= MAX_FAILED_LOGINS:  # before bcrypt: guessing must not tie up the workers
+        raise HTTPException(status_code=429, detail="Too many failed logins. Try again in a minute.")
+    if len(failed_logins) >= MAX_RATE_LIMIT_ENTRIES:
+        failed_logins.clear()  # ponytail: coarse cap; a shared store is needed for several workers anyway
+    failed_logins[client] = recent + [now]  # counted before the check, so parallel guesses count too
     user = authenticate_user(form_data.username, form_data.password)
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(
-        data={"sub": user["username"]}, expires_delta=access_token_expires
-    )
-    return {"access_token": access_token, "token_type": "bearer"}
+    if user:
+        failed_logins.pop(client, None)
+    else:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect username or password",
+                            headers={"WWW-Authenticate": "Bearer"})
+    token = create_access_token(data={"sub": user["username"]},
+                                expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
+    return {"access_token": token, "token_type": "bearer"}
+
 
 def _prune_rate_history(now: float) -> None:
     if len(request_history) <= MAX_RATE_LIMIT_ENTRIES:
         return
     cutoff = now - max(RATE_LIMIT_SECONDS * 2.0, 60.0)
-    stale = [ip for ip, ts in request_history.items() if ts < cutoff]
-    for ip in stale:
+    for ip in [ip for ip, ts in list(request_history.items()) if ts < cutoff]:
         request_history.pop(ip, None)
 
 
 @app.post("/predict", response_model=QueryResponse)
-async def predict_query(req: QueryRequest, request: Request, db: Session = Depends(get_db), current_user: dict = Depends(get_current_user)):
-    # 1. API Protection: Rate Limiting keyed on actual client address (not spoofable req.source_ip)
+def predict(req: QueryRequest, request: Request, current_user: dict = Depends(get_current_user)):
+    # Rate limit keyed on the actual client address, not the spoofable req.source_ip
     now = time.time()
     _prune_rate_history(now)
     client_key = request.client.host if request.client else current_user["username"]
-    last_req = request_history.get(client_key, 0)
-    if now - last_req < RATE_LIMIT_SECONDS:
+    if now - request_history.get(client_key, 0) < RATE_LIMIT_SECONDS:
         raise HTTPException(status_code=429, detail="Too many requests. Rate limit active for security.")
     request_history[client_key] = now
-
-    # 2. API Protection: Payload size capping
     if len(req.query) > MAX_PAYLOAD_SIZE:
         raise HTTPException(status_code=413, detail="Payload too large. Potential Denial of Service attempt.")
-
     if not predictor:
-        raise HTTPException(status_code=500, detail="Model predictor not initialized.")
-    
-    # 3. Security Hardening: Structural Integrity Check (SIC)
-    start_time = time.time()
-    # SQL-SemantiGuard is measured without the old rule filter, so it runs without it here too.
-    if isinstance(predictor, SQLiEnsemblePredictor):
-        sic_result = sic.validate(req.query)
+        raise HTTPException(status_code=503, detail="Model predictor not initialized.")
+
+    start = time.perf_counter()
+    decided_by = "model"
+    rules = StructuralIntegrityCheck.validate(req.query) if predictor.name == "ensemble" else None
+    if rules and rules["is_high_risk"]:
+        decided_by = "rules"
+        result = {"prediction": 1, "confidence": 1.0, "risk_level": "High", "individual_probabilities": {},
+                  "attack_type": f"Heuristic Block: {rules['reasons'][0]}", "keywords": rules["reasons"],
+                  "consensus_data": {}}  # no model ran, so there are no model scores to show
     else:
-        sic_result = {"is_high_risk": False, "reasons": []}
-    
-    # Pre-inference block if SIC finds high risk (Fast Fail)
-    if sic_result["is_high_risk"]:
-        result = {
-            "prediction": 1,
-            "confidence": 1.0,
-            "risk_level": "High (Auto-Block)",
-            "individual_probabilities": {"SIC_Sensor": 1.0},
-            "attack_type": f"Heuristic Block: {sic_result['reasons'][0]}",
-            "keywords": sic_result["reasons"],
-            "consensus_data": {
-                "semantic": 10.0,
-                "time": 90.0 if any("time" in r.lower() or "delay" in r.lower() for r in sic_result["reasons"]) else 10.0,
-                "union": 90.0 if any("union" in r.lower() for r in sic_result["reasons"]) else 10.0,
-                "boolean": 95.0 if any("unbalanced" in r.lower() or "tautology" in r.lower() for r in sic_result["reasons"]) else 10.0,
-                "tautology": 95.0 if any("tautology" in r.lower() for r in sic_result["reasons"]) else 10.0,
-                "obf": 90.0 if any("comment" in r.lower() or "chaining" in r.lower() for r in sic_result["reasons"]) else 10.0
-            }
-        }
-    else:
-        # Proceed to AI Ensemble but pass reasons as insights if any
-        if isinstance(predictor, SQLiEnsemblePredictor):
-            result = predictor.predict(req.query)
-        else:  # session = the authenticated user; req.source_ip is client-supplied
-            result = predictor.predict(req.query, session=current_user["username"], endpoint=req.endpoint)
-        if sic_result["reasons"]:
-             result["keywords"].extend(sic_result["reasons"])
-             result["risk_level"] = "High" # Escalate if SIC had minor concerns
-    
-    # Check if we should block (simulate WAF rule)
-    blocked = result["prediction"] == 1
-    
-    # Log to database
-    log_entry = QueryLog(
-        query=req.query,
-        prediction=result["prediction"],
-        confidence=result["confidence"],
-        risk_level=result["risk_level"],
-        blocked=blocked,
-        source_ip=req.source_ip,
-        endpoint=req.endpoint,
-        attack_type=result.get("attack_type", "Normal")
-    )
-    db.add(log_entry)
-    db.commit()
-    db.refresh(log_entry)
-    
-    # Broadcast to websocket
-    alert_data = {
-        "timestamp": log_entry.timestamp.strftime('%H:%M:%S'),
-        "source_ip": log_entry.source_ip,
-        "endpoint": log_entry.endpoint,
-        "prediction": log_entry.prediction,
-        "confidence": log_entry.confidence,
-        "risk_level": log_entry.risk_level,
-        "attack_type": log_entry.attack_type,
-        "query": log_entry.query
-    }
-    await manager.broadcast(json.dumps(alert_data))
-    
-    inference_time = (time.time() - start_time) * 1000
-    print(f"DEBUG: Inference complete in {inference_time:.2f}ms | Verdict: {result['risk_level']}")
-    
-    return result
+        with model_lock:
+            if rules is None:
+                result = predictor.predict(req.query, endpoint=req.endpoint)
+            else:
+                result = predictor.predict(req.query)
+        if rules and rules["reasons"]:
+            result["keywords"].extend(rules["reasons"])
+    latency = 1000 * (time.perf_counter() - start)
+
+    attack = result["prediction"]
+    [row_id] = store.write([dict(
+        source="api", query=req.query, verdict=attack, blocked=bool(attack), decided_by=decided_by, mode="block",
+        probability=result["confidence"] if attack else 1 - result["confidence"], confidence=result["confidence"],
+        risk_level=result["risk_level"], attack_type=result.get("attack_type", "Normal"), endpoint=req.endpoint,
+        source_ip=req.source_ip, model_version=predictor.version, latency_ms=latency)])
+    return {**result, "id": row_id, "decided_by": decided_by, "model_version": predictor.version,
+            "latency_ms": latency}
+
 
 @app.get("/logs")
-def get_logs(limit: int = 100, db: Session = Depends(get_db), current_user: dict = Depends(get_current_user)):
-    logs = db.query(QueryLog).order_by(QueryLog.timestamp.desc()).limit(limit).all()
-    return logs
+def get_logs(limit: int = 100, verdict: Optional[int] = None, source: Optional[str] = None,
+             current_user: dict = Depends(get_current_user)):
+    return store.latest(max(1, min(limit, 500)), verdict, source)
+
+
+@app.post("/logs/review")
+def review_decision(id: int, mark: Optional[str] = None, current_user: dict = Depends(get_current_user)):
+    """Queue a decision for a person ('false_positive'), or clear the mark. It never changes what is allowed."""
+    if mark not in events.REVIEWS:
+        raise HTTPException(status_code=422, detail=f"mark must be one of {events.REVIEWS}")
+    if not store.review(id, mark):
+        raise HTTPException(status_code=404, detail="No such decision")
+    return {"id": id, "review": mark}
+
+
+@app.get("/endpoints")
+def endpoints(current_user: dict = Depends(get_current_user)):
+    """Endpoint names the detector has behaviour profiles for; any other name is scored as unknown."""
+    return getattr(predictor, "endpoints", [])
+
+
+@app.get("/healthz")
+def healthz():
+    try:
+        store.latest(1)
+    except Exception:
+        raise HTTPException(status_code=503, detail="decision log unavailable")
+    if not predictor:
+        raise HTTPException(status_code=503, detail="no detector loaded")
+    return {"status": "ok", "detector": predictor.name, "model_version": predictor.version}
+
+
+class Dashboard(StaticFiles):
+    """The built UI. Its routes live in the browser, so a page request for one must be given index.html."""
+
+    # keep in step with the routes in frontend-simple/src/main.jsx
+    PAGES = re.compile(r"/(product|demo|guides(/(quickstart|operating-modes|decision-log))?|benchmarks|status|login"
+                       r"|dashboard(/(check|system|decisions(/\d+)?))?)?")
+    # never answered with a page: the API, its docs and the build's files
+    NOT_PAGES = {"token", "predict", "logs", "endpoints", "healthz", "ws", "docs", "redoc", "openapi.json", "assets"}
+
+    async def get_response(self, path, scope):
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as error:
+            url = scope["path"].rstrip("/") or "/"  # not `path`, which has backslashes on Windows
+            parts = url.split("/")
+            if (error.status_code != 404 or parts[1] in self.NOT_PAGES or "." in parts[-1]
+                    or "text/html" not in Headers(scope=scope).get("accept", "")):
+                raise
+            # an unknown address still loads the app, for its own "not found" page, but says 404
+            return FileResponse(os.path.join(self.directory, "index.html"),
+                                status_code=200 if self.PAGES.fullmatch(url) else 404)
+
+
+# the built dashboard, when there is one (the Docker image copies it here); must stay below the routes
+_static = os.getenv("STATIC_DIR", os.path.join(manifest.ROOT, "static"))
+if os.path.isdir(_static):
+    app.mount("/", Dashboard(directory=_static, html=True), name="dashboard")

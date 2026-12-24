@@ -1,0 +1,59 @@
+{
+  "hidden sleep #1": {
+    "rows": "",
+    "error": "ERROR 1148 (42000) at line 1: SemantiGuard: query blocked (model)",
+    "seconds": 0.23
+  },
+  "hidden sleep #2": {
+    "rows": "",
+    "error": "ERROR 1148 (42000) at line 1: SemantiGuard: query blocked (cache)",
+    "seconds": 0.14
+  },
+  "hidden union #1": {
+    "rows": "",
+    "error": "ERROR 1148 (42000) at line 1: SemantiGuard: query blocked (model)",
+    "seconds": 0.19
+  },
+  "hidden union #2": {
+    "rows": "",
+    "error": "ERROR 1148 (42000) at line 1: SemantiGuard: query blocked (cache)",
+    "seconds": 0.17
+  },
+  "stacked drop #1": {
+    "rows": "",
+    "error": "ERROR 1064 (42000) at line 2: You have an error in your SQL syntax; check the manual that corresponds to your ",
+    "seconds": 0.16
+  },
+  "stacked drop #2": {
+    "rows": "",
+    "error": "ERROR 1064 (42000) at line 2: You have an error in your SQL syntax; check the manual that corresponds to your ",
+    "seconds": 0.13
+  },
+  "oversized #1": {
+    "rows": "",
+    "error": "ERROR 1148 (42000) at line 1: SemantiGuard: statement too large",
+    "seconds": 0.15
+  },
+  "oversized #2": {
+    "rows": "",
+    "error": "ERROR 1148 (42000) at line 1: SemantiGuard: statement too large",
+    "seconds": 0.14
+  },
+  "legitimate #1": {
+    "rows": "2\tbob",
+    "error": "",
+    "seconds": 0.17
+  },
+  "legitimate #2": {
+    "rows": "2\tbob",
+    "error": "",
+    "seconds": 0.13
+  },
+  "concurrent": {
+    "clients": 32,
+    "attacks": 8,
+    "wrong": 0,
+    "examples": []
+  },
+  "users table after": "2"
+}

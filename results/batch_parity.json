@@ -1,0 +1,12 @@
+{
+  "wordpress": {
+    "statements": 1000,
+    "verdicts_differ": 0,
+    "max_shift": 0.14940492289866236
+  },
+  "redmine": {
+    "statements": 1000,
+    "verdicts_differ": 3,
+    "max_shift": 0.3329310059786012
+  }
+}

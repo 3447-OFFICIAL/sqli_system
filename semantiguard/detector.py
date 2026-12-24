@@ -47,6 +47,11 @@ class Detector:
         self.model, self.tokenizer, self.profiles, self.lgbm = model, tokenizer, profiles, lgbm
         self.length_stats, self.alpha = length_stats, alpha
 
+    def windows(self, query):
+        """How many SQL-BERT windows scoring `query` takes: the cost a caller can refuse before paying it."""
+        ids = self.tokenizer(normalize(query), add_special_tokens=False)["input_ids"]
+        return len(sqlbert._window_chunks(ids))
+
     def score(self, queries, endpoints, context):
         """Attack probability per query, with the paper's 0.45 / 0.55 weights."""
         x, p_bert, mismatch, sharpness = design_matrix(self.model, self.tokenizer, self.profiles, queries,

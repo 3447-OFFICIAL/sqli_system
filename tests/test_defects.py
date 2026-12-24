@@ -2,17 +2,12 @@
 import unittest
 
 from model.preprocessing import clean_query, extract_features
-from model.semantic import IntentMismatchDetector
 from model.validation import StructuralIntegrityCheck
 
 DEAD = [6, 7, 8, 9, 22]  # comment and URL-encoding features
 
 
 class Defects(unittest.TestCase):
-    def test_imd_without_baseline_is_silent(self):
-        imd = IntentMismatchDetector()
-        self.assertFalse(imd.is_anomaly(imd.compute_anomaly_score(None)))
-
     def test_comment_and_encoding_features_read_raw_text(self):
         for index, raw in zip(DEAD, ["a -- x", "a #", "a /* x */", "a /**/ b", "a%27"]):
             self.assertGreater(extract_features(clean_query(raw), raw)[index], 0, raw)
