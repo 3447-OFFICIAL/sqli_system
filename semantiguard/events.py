@@ -45,6 +45,7 @@ def redact(sql: str) -> str:
 
 class Decision(Base):
     __tablename__ = "decisions"
+    __table_args__ = {"sqlite_autoincrement": True}  # a purged id must not come back: readers keep their place by it
 
     id = Column(Integer, primary_key=True)
     timestamp = Column(DateTime, default=datetime.datetime.utcnow, index=True)

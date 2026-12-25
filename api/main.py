@@ -98,9 +98,12 @@ async def stream_decisions():
             except Exception:
                 log.warning("could not purge old decisions", exc_info=True)
         try:
+            newest = await asyncio.to_thread(store.latest, 1)
+            top = newest[0]["id"] if newest else 0
             if last is None:
-                newest = await asyncio.to_thread(store.latest, 1)
-                last = newest[0]["id"] if newest else 0
+                last = top
+            elif top < last:  # a log made before ids were kept unique starts again once all of it has expired
+                last = 0
             for row in await asyncio.to_thread(store.after, last):
                 last = row["id"]
                 await manager.broadcast(json.dumps(row))
