@@ -25,8 +25,16 @@ _HIGH_RISK = re.compile(
     re.I,
 )
 _COMMENTS = re.compile(r"/\*|--|#")
-# a number standing on its own; the digits of tenant_123 or `2024` are part of a name, not a value
-_NUMBER = re.compile(r"(`[^`]*`)|(?<![\w$])(?:0x[0-9a-f]+|\d+(?:\.\d+)?)(?![\w$])")  # MySQL names may hold $
+# One pass over the raw text. A string takes everything up to its end, or to the end of the text, so no
+# input makes this backtrack.
+_TOKEN = re.compile(r"""'(?:[^'\\]++|\\.)*+'?|"(?:[^"\\]++|\\.)*+"?|`[^`]*+`?|[\w$]++(?:\.\d++)?|&&|\|\|"""
+                    r"""|<=>|<>|!=|<=|>=|[^\s\w$]""")
+_NUMERIC = re.compile(r"(?:0x[0-9a-f]+|\d+(?:\.\d+)?)$")
+_COMPARISONS = {"=", "<>", "!=", "<", ">", "<=", ">=", "<=>", "like"}
+# words that cannot be the column a value is compared with
+_KEYWORDS = {"and", "or", "xor", "not", "where", "having", "on", "when", "select", "then", "else", "in", "like", "is",
+             "between", "values", "limit", "offset", "by", "if", "case", "end", "from", "null", "true", "false", "div",
+             "mod", "binary", "regexp", "rlike"}
 
 
 def _strip_single_quoted(sql: str) -> str:
@@ -70,11 +78,60 @@ def is_safe_for_allowlist(query: str) -> bool:
     return True
 
 
+def _kind(token: str):
+    """The placeholder for a value, or None. Kinds differ because MySQL compares col = 'x' and col = 0 very
+    differently. Double-quoted text is not a value here: under ANSI_QUOTES it names a column."""
+    if token[0] == "'":
+        return "?s"
+    if _NUMERIC.match(token):
+        return "?x" if token.startswith("0x") else "?n"
+    return None
+
+
+def _is_column(token: str) -> bool:
+    return token.startswith("`") or (bool(re.match(r"[\w$]+$", token)) and token not in _KEYWORDS
+                                     and not _NUMERIC.match(token))
+
+
 def query_shape(sql: str) -> str:
-    """Canonical query shape ignoring literal values and homogeneous IN-list lengths."""
-    text = _strip_single_quoted(str(sql))
-    text = _NUMBER.sub(lambda m: m[1] or "0", normalize(text))
-    return re.sub(r"(0|'')(?:\s*,\s*(?:0|''))+", r"\1", text).strip().lower()
+    """The query with "?" for the values an application varies, and everything else exactly as written.
+
+    A value becomes "?" only where it is plainly data: compared with a column, in a column's IN list or BETWEEN
+    range, in VALUES, or after LIMIT / OFFSET. Anywhere else (1=0, OR 1, IF(1=0, ..), 2-1) it keeps its value,
+    because there it can decide what the statement does.
+    """
+    tokens = _TOKEN.findall(str(sql).lower())
+    out, lists, closed_values = [], [], False  # lists: for each open "(", whether it holds a column's values
+
+    def column_before(i):  # the token ahead of position i, skipping one "not"
+        if i > 0 and tokens[i - 1] == "not":
+            i -= 1
+        return i > 0 and _is_column(tokens[i - 1])
+
+    for i, token in enumerate(tokens):
+        before = tokens[i - 1] if i else ""
+        if token == "(":
+            lists.append((before == "in" and column_before(i - 1)) or before == "values"
+                         or (before == "," and closed_values))
+        elif token == ")":
+            closed_values = lists.pop() if lists else False
+        kind = _kind(token)
+        if not kind:
+            out.append(token)
+            continue
+        sign = 1 if before == "-" and kind == "?n" else 0  # a negative number is one value
+        at = i - sign
+        prev = tokens[at - 1] if at else ""
+        data = ((prev in _COMPARISONS and column_before(at - 1))
+                or (lists and lists[-1] and prev in ("(", ","))
+                or (prev == "between" and column_before(at - 1))
+                or (prev == "and" and at > 3 and tokens[at - 3] == "between" and column_before(at - 3))
+                or prev in ("limit", "offset")
+                or (prev == "," and at > 2 and tokens[at - 3] == "limit"))
+        if data and sign:
+            out.pop()
+        out.append(kind if data else token)
+    return re.sub(r"(\?[snx])(?: , \1)+", r"\1", " ".join(out))
 
 
 class SkeletonAllowList:
