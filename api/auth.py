@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import os
 import secrets
@@ -37,12 +38,17 @@ if not _admin_password:
     logger.warning("AEGIS_ADMIN_PASSWORD is not set; generated one for this run: %s", _admin_password)
 
 
+def _digest(password: str) -> bytes:
+    """bcrypt takes 72 bytes at most and raises beyond that; a hex digest of any password fits."""
+    return hashlib.sha256(password.encode("utf-8", "surrogatepass")).hexdigest().encode()
+
+
 def _hash_password(password: str) -> bytes:
-    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt())
+    return bcrypt.hashpw(_digest(password), bcrypt.gensalt())
 
 
 def _verify_password(plain_password: str, hashed_password: bytes) -> bool:
-    return bcrypt.checkpw(plain_password.encode("utf-8"), hashed_password)
+    return bcrypt.checkpw(_digest(plain_password), hashed_password)
 
 
 FAKE_USERS_DB = {
