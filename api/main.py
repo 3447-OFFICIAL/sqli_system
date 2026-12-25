@@ -10,7 +10,7 @@ from typing import Dict, List, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -287,6 +287,11 @@ class Dashboard(StaticFiles):
     NOT_PAGES = {"token", "predict", "logs", "endpoints", "healthz", "ws", "docs", "redoc", "openapi.json", "assets"}
 
     async def get_response(self, path, scope):
+        # a page's links are relative, so "/api-docs/" must become "/api-docs" in the browser too
+        page = scope["path"].rstrip("/")
+        if page != scope["path"] and self.PAGES.fullmatch(page):
+            query = scope.get("query_string", b"").decode("latin-1")
+            return RedirectResponse(page + ("?" + query if query else ""))
         try:
             return await super().get_response(path, scope)
         except StarletteHTTPException as error:

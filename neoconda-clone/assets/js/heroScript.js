@@ -311,11 +311,22 @@ function initScene(canvasOrContainer) {
     0.1,
     1000,
   );
-  const renderer = new THREE.WebGLRenderer({
-    canvas: canvas,
-    antialias: true,
-    alpha: true,
-  });
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas: canvas,
+      antialias: true,
+      alpha: true,
+    });
+  } catch (error) {
+    // no WebGL: show the page without the 3D model, or the preloader would never leave
+    console.warn("[heroScript] WebGL unavailable, 3D scene skipped", error);
+    document.querySelector("#preloader")?.remove();
+    document.querySelectorAll("#hero-content, .svg-one, .svg-two").forEach((el) => {
+      el.style.opacity = "";
+    });
+    return;
+  }
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setClearColor(0x000000, 0);
