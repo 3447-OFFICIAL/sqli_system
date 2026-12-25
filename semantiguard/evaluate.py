@@ -1,16 +1,15 @@
 """Train and score everything for each seed. Usage: python -m semantiguard.evaluate [--seeds 5]
 
 Every weight, threshold and stopping point is chosen on validation rows; test rows are only scored.
-Writes results/semantiguard.json, results/semantiguard_scores_seed0.csv and saves the seed-0 detector.
+Writes the --out JSON, its _scores_seed0.csv, and saves the seed-0 detector to --model-out. That defaults to a
+candidate folder, never the served model: run semantiguard.gate on it before copying it over.
 """
 import argparse
 import hashlib
 import json
 import os
-import re
 import subprocess
 import time
-from urllib.parse import unquote
 
 import numpy as np
 import pandas as pd
@@ -29,17 +28,9 @@ from model.train_ml import build_models
 
 from . import behaviour, context, data, detector, modsec, sqlbert
 from .ast_features import features as ast_features
+from .manifest import MODEL_DIR, write as write_manifest  # noqa: F401  (MODEL_DIR is imported from here)
 from .normalize import normalize
-
-MODEL_DIR = os.path.join("data", "models", "semantiguard")
-SIGNATURES = re.compile(
-    r"union\s+(all\s+)?select|\b(or|and)\b\s+['\"]?(\w+)['\"]?\s*=\s*['\"]?\3\b|\bsleep\s*\(|pg_sleep|waitfor\s+delay|"
-    r"benchmark\s*\(|information_schema|;\s*(drop|delete|insert|update|exec|shutdown)\b|extractvalue\s*\(|"
-    r"updatexml\s*\(|xp_cmdshell|load_file\s*\(|into\s+(out|dump)file|['\"]\s*(or|and)\s|['\"]\s*(--|#)", re.I)
-
-
-def signature_scores(queries):
-    return np.array([float(bool(SIGNATURES.search(unquote(q)))) for q in queries])
+from .rules import signature_scores
 
 
 def metrics(y, p, threshold):
@@ -57,7 +48,7 @@ def evaluate(df, p, threshold):
     for category in ("classic", "advanced", "obfuscated", "second_order"):
         rows = main & (df.category == category).to_numpy()
         out[f"detected_{category}"] = float((p[rows] > threshold).mean())
-    for name in ("zero_day", "heldout_mutation"):
+    for name in ("zero_day", "heldout_mutation", "stacked"):
         rows = test & (df.eval_set == name).to_numpy()
         attacks, benign = rows & (df.label == 1).to_numpy(), rows & (df.label == 0).to_numpy()
         if attacks.any():
@@ -108,7 +99,7 @@ def previous_system(df, train, val, seed):
     return {"random_forest": probs["randomforest"], "lstm": probs["lstm"], "previous_ensemble": ensemble}
 
 
-def run_seed(seed, ast_cache):
+def run_seed(seed, ast_cache, model_out, scores_out):
     tf.keras.utils.set_random_seed(seed)
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
@@ -183,9 +174,10 @@ def run_seed(seed, ast_cache):
         thresholds["semantiguard_val_tuned"] = threshold
         info["tuned"] = {"lgbm_weight": weight, "alpha": tuned_alpha, "threshold": threshold}
         if seed == 0:
-            detector.Detector(model, tokenizer, profiles, lgbm, length_stats, alpha).save(MODEL_DIR)
+            detector.Detector(model, tokenizer, profiles, lgbm, length_stats, alpha).save(model_out)
+            write_manifest(model_out, seed=seed, test=evaluate(df, full, 0.5))
             pd.DataFrame({"endpoint": endpoints, "split": df.split, "eval_set": df.eval_set, "label": y,
-                          "query": queries}).to_csv(os.path.join("data", "endpoints_seed0.csv"), index=False)
+                          "query": queries}).to_csv(model_out + "_endpoints_seed0.csv", index=False)
         del model
         torch.cuda.empty_cache()
 
@@ -200,7 +192,7 @@ def run_seed(seed, ast_cache):
         table = df[["query", "label", "category", "eval_set", "split"]].copy()
         for name, p in scores.items():
             table[name] = p
-        table[table.split == "test"].to_csv(os.path.join("results", "semantiguard_scores_seed0.csv"), index=False)
+        table[table.split == "test"].to_csv(scores_out, index=False)
     return results, info
 
 
@@ -213,13 +205,15 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--seeds", type=int, default=5)
     parser.add_argument("--out", default=os.path.join("results", "semantiguard.json"))
+    parser.add_argument("--model-out", default=os.path.join("data", "models", "candidate"))
     args = parser.parse_args()
+    scores_out = os.path.splitext(args.out)[0] + "_scores_seed0.csv"
     commit = subprocess.check_output(["git", "describe", "--always", "--dirty"], text=True).strip()
     os.makedirs("results", exist_ok=True)
     runs, infos, ast_cache = [], [], {}
     for seed in range(args.seeds):
         start = time.time()
-        results, info = run_seed(seed, ast_cache)
+        results, info = run_seed(seed, ast_cache, args.model_out, scores_out)
         runs.append(results)
         infos.append(info)
         # Rewritten after every seed, so a late crash loses nothing.

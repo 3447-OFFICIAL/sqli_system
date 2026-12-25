@@ -18,7 +18,7 @@ RUN apt-get update && apt-get install -y \
 # Python dependencies. CPU-only torch unless told otherwise: the default Linux wheel adds several GB of CUDA.
 ARG TORCH_INDEX=https://download.pytorch.org/whl/cpu
 COPY requirements.txt .
-RUN pip install --no-cache-dir torch --index-url "$TORCH_INDEX" \
+RUN pip install --no-cache-dir "$(grep '^torch==' requirements.txt)" --index-url "$TORCH_INDEX" \
     && pip install --no-cache-dir -r requirements.txt
 
 # Copy backend code
@@ -34,7 +34,8 @@ EXPOSE 8000
 
 # Environment variables
 ENV PYTHONPATH=/app
-ENV MODEL_DIR=/app/saved_models
+# The SQL-SemantiGuard model is not in the image: mount it here (see docker-compose.yml).
+ENV AEGIS_MODEL_DIR=/app/models
 
 # Start command
 CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]

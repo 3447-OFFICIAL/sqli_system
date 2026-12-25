@@ -27,7 +27,7 @@ class ProxyRules(unittest.TestCase):
         self.assertEqual(len(out), len(greeting))
         low, high = struct.unpack_from("<H", out, 18)[0], struct.unpack_from("<H", out, 23)[0]
         self.assertEqual(low, 0xFFFF & ~(proxy.SSL | proxy.COMPRESS))
-        self.assertEqual(high, 0xFFFF & ~((proxy.ZSTD | proxy.QUERY_ATTRIBUTES) >> 16))
+        self.assertEqual(high, 0xFFFF & ~((proxy.ZSTD | proxy.QUERY_ATTRIBUTES | proxy.MULTI_STATEMENTS) >> 16))
 
     def test_breaker_opens_then_retries_after_cooldown(self):
         now = [0.0]

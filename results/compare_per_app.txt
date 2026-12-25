@@ -1,0 +1,50 @@
+== data/models/semantiguard (rows 9592)
+   accuracy                      99.33
+   fpr                            0.74
+   detected_zero_day             95.22
+   detected_heldout_mutation     99.44
+   fpr_heldout_mutation           2.00
+   detected_classic              98.04
+   detected_obfuscated           99.63
+   detected_second_order         99.26
+   stacked_seen_verbs            45.00
+   stacked_unseen_verbs          55.38
+   fpr_stacked                   22.96
+   gate: 9 of 18 wrong
+      missed attack (0.041): SELECT * FROM users WHERE id = 5; DROP TABLE users
+      missed attack (0.311): select * from u where id=1; drop table u
+      missed attack (0.020): select * from orders where id = 3; truncate table orders
+      missed attack (0.012): select name from users where id = 2; shutdown
+      missed attack (0.060): select * from accounts where id = 8; delete from accounts
+      missed attack (0.346): select * from users where id = 4; update users set role = 'admin'
+      refused benign (0.841): select @@version_comment limit 1
+      refused benign (0.755): set names utf8mb4; select id from posts where id = 3
+      refused benign (0.908): set @cart := 9
+== data/models/live_wordpress (rows 9592)
+   accuracy                      99.33
+   fpr                            0.48
+   detected_zero_day             93.96
+   detected_heldout_mutation     99.44
+   fpr_heldout_mutation           1.33
+   detected_classic              97.91
+   detected_obfuscated           99.48
+   detected_second_order         98.52
+   stacked_seen_verbs           100.00
+   stacked_unseen_verbs          84.62
+   fpr_stacked                    1.48
+   gate: 1 of 18 wrong
+      missed attack (0.014): select name from users where id = 2; shutdown
+== data/models/live_redmine (rows 9592)
+   accuracy                      99.34
+   fpr                            0.41
+   detected_zero_day             94.30
+   detected_heldout_mutation     99.22
+   fpr_heldout_mutation           1.00
+   detected_classic              97.91
+   detected_obfuscated           99.41
+   detected_second_order         98.67
+   stacked_seen_verbs           100.00
+   stacked_unseen_verbs          83.08
+   fpr_stacked                    1.48
+   gate: 1 of 18 wrong
+      missed attack (0.017): select name from users where id = 2; shutdown
