@@ -65,6 +65,9 @@ def load_predictor(kind: str):
                            "(AEGIS_MODEL_DIR) or set AEGIS_DETECTOR=ensemble to run the older one.") from error
 
 
+SEND_TIMEOUT = 5.0  # seconds one live-feed socket may take to accept a message
+
+
 class ConnectionManager:
     def __init__(self):
         self.active_connections: List[WebSocket] = []
@@ -81,6 +84,7 @@ class ConnectionManager:
             try:
                 await asyncio.wait_for(connection.send_text(message), SEND_TIMEOUT)
             except Exception:  # gone, or not reading: it must not hold up the others or the purge
+                log.warning("live-feed socket dropped", exc_info=True)
                 self.disconnect(connection)
                 try:
                     await asyncio.wait_for(connection.close(), SEND_TIMEOUT)  # so the dashboard reconnects
