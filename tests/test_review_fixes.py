@@ -202,5 +202,43 @@ class Oversized(unittest.TestCase):
         self.assertNotIn(SECRET, self.logged(0x18)[0])  # COM_STMT_SEND_LONG_DATA
 
 
+class AllowListNames(unittest.TestCase):
+    def test_digits_in_a_name_are_part_of_the_shape(self):
+        allow = SkeletonAllowList().fit(["SELECT balance FROM tenant_123.accounts WHERE id = 5",
+                                         "SELECT a FROM `2024` WHERE b = 0x1F"])
+        self.assertTrue(allow.allow("SELECT balance FROM tenant_123.accounts WHERE id = 9.5"))
+        self.assertTrue(allow.allow("SELECT a FROM `2024` WHERE b = 7"))
+        self.assertFalse(allow.allow("SELECT balance FROM tenant_456.accounts WHERE id = 5"))
+        self.assertFalse(allow.allow("SELECT a FROM `2025` WHERE b = 0x1F"))
+
+
+class Retention(unittest.TestCase):
+    def test_a_running_api_drops_expired_rows_once_a_day(self):
+        from api import main
+        purges = []
+
+        class Store:
+            def purge(self):
+                purges.append(1)
+
+            def latest(self, limit):
+                return []
+
+            def after(self, last):
+                return []
+
+        async def run():
+            task = asyncio.create_task(main.stream_decisions())
+            await asyncio.sleep(1.5)  # two turns of the loop
+            task.cancel()
+
+        previous, main.store = main.store, Store()
+        try:
+            asyncio.run(run())
+        finally:
+            main.store = previous
+        self.assertEqual(len(purges), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

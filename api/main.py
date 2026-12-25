@@ -1,4 +1,5 @@
 import asyncio
+import datetime
 import json
 import logging
 import os
@@ -88,8 +89,14 @@ manager = ConnectionManager()
 
 async def stream_decisions():
     """Push every new row, whether the API or the proxy wrote it, to the connected dashboards."""
-    last = None
+    last = purged = None
     while True:
+        if purged != datetime.date.today():  # rows expire while the API stays up, with or without a proxy
+            purged = datetime.date.today()
+            try:
+                await asyncio.to_thread(store.purge)
+            except Exception:
+                log.warning("could not purge old decisions", exc_info=True)
         try:
             if last is None:
                 newest = await asyncio.to_thread(store.latest, 1)
@@ -107,7 +114,6 @@ async def startup_event():
     global predictor, store
     predictor = load_predictor(os.getenv("AEGIS_DETECTOR", "semantiguard"))
     store = events.Store(DATABASE_URL, RETENTION_DAYS)
-    store.purge()
     app.state.stream = asyncio.create_task(stream_decisions())
     print(f"Detector: {predictor.name} (model {predictor.version})")
 

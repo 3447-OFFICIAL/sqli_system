@@ -12,7 +12,6 @@ import json
 import re
 from typing import Dict, Iterable, Optional, Set
 
-from .data import skeleton as _data_skeleton
 from .normalize import normalize
 
 _HIGH_RISK = re.compile(
@@ -26,6 +25,8 @@ _HIGH_RISK = re.compile(
     re.I,
 )
 _COMMENTS = re.compile(r"/\*|--|#")
+# a number standing on its own; the digits of tenant_123 or `2024` are part of a name, not a value
+_NUMBER = re.compile(r"(`[^`]*`)|\b(?:0x[0-9a-f]+|\d+(?:\.\d+)?)\b")
 
 
 def _strip_single_quoted(sql: str) -> str:
@@ -71,7 +72,7 @@ def is_safe_for_allowlist(query: str) -> bool:
 def query_shape(sql: str) -> str:
     """Canonical query shape ignoring literal values and homogeneous IN-list lengths."""
     text = _strip_single_quoted(str(sql))
-    text = _data_skeleton(text)
+    text = _NUMBER.sub(lambda m: m[1] or "0", normalize(text))
     return re.sub(r"(0|'')(?:\s*,\s*(?:0|''))+", r"\1", text).strip().lower()
 
 
