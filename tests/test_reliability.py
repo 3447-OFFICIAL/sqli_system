@@ -5,6 +5,7 @@ import struct
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -179,16 +180,27 @@ class Api(unittest.TestCase):
             async def send_text(self, message):
                 got.append(message)
 
-        manager, limit = main.ConnectionManager(), getattr(main, "SEND_TIMEOUT", None)
-        main.SEND_TIMEOUT = 0.05
-        try:
+        manager = main.ConnectionManager()
+        with patch.object(main, "SEND_TIMEOUT", 0.05):  # raises if the module does not define it
             manager.connect(Stalled())
             manager.connect(Fine())
             asyncio.run(asyncio.wait_for(manager.broadcast("row"), 2))
-        finally:
-            main.SEND_TIMEOUT = limit
         self.assertEqual(got, ["row"])
         self.assertEqual(len(manager.active_connections), 1)
+
+    def test_a_healthy_dashboard_gets_the_row_with_the_real_settings(self):
+        from api import main
+
+        got = []
+
+        class Fine:
+            async def send_text(self, message):
+                got.append(message)
+
+        manager = main.ConnectionManager()
+        manager.connect(Fine())
+        asyncio.run(manager.broadcast("row"))
+        self.assertEqual((got, len(manager.active_connections)), (["row"], 1))
 
     def test_a_socket_is_forgotten_however_it_ends(self):
         from api import auth, main
