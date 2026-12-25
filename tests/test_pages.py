@@ -61,8 +61,12 @@ class Pages(unittest.TestCase):
 
     def test_every_page_answers_with_and_without_its_extension(self):
         for path in ("/", "/api-docs", "/api-docs.html", "/privacy-policy", "/privacy-policy.html",
-                     "/terms-of-service", "/terms-of-service.html", "/api-docs/"):
+                     "/terms-of-service", "/terms-of-service.html"):
             self.assertEqual(self.get(path), (200, "text/html"), path)
+
+    def test_a_trailing_slash_redirects_so_relative_links_keep_working(self):
+        for path in ("/api-docs/", "/api-docs.html/", "/privacy-policy/", "/terms-of-service//"):
+            self.assertEqual(self.get(path)[0], 307, path)
 
     def test_an_unknown_page_gets_the_home_page_but_still_says_404(self):
         for path in ("/nope", "/product", "/demo", "/dashboard/decisions/42"):
