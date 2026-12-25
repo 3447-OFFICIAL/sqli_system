@@ -26,7 +26,7 @@ _HIGH_RISK = re.compile(
 )
 _COMMENTS = re.compile(r"/\*|--|#")
 # a number standing on its own; the digits of tenant_123 or `2024` are part of a name, not a value
-_NUMBER = re.compile(r"(`[^`]*`)|\b(?:0x[0-9a-f]+|\d+(?:\.\d+)?)\b")
+_NUMBER = re.compile(r"(`[^`]*`)|(?<![\w$])(?:0x[0-9a-f]+|\d+(?:\.\d+)?)(?![\w$])")  # MySQL names may hold $
 
 
 def _strip_single_quoted(sql: str) -> str:

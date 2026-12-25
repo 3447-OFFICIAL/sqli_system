@@ -1,8 +1,10 @@
 """Findings from the security review of 71162c0: log redaction, live-feed auth, batch cost."""
 import asyncio
+import datetime
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 
 from semantiguard import events, proxy
@@ -238,6 +240,55 @@ class Retention(unittest.TestCase):
         finally:
             main.store = previous
         self.assertEqual(len(purges), 1)
+
+
+class AfterReview(unittest.TestCase):
+    def test_a_dollar_is_part_of_a_name(self):
+        allow = SkeletonAllowList().fit(["SELECT a FROM tenant$123 WHERE b = 1"])
+        self.assertTrue(allow.allow("SELECT a FROM tenant$123 WHERE b = 2"))
+        self.assertFalse(allow.allow("SELECT a FROM tenant$456 WHERE b = 1"))
+
+    def test_the_feed_keeps_up_when_the_log_starts_its_ids_again(self):
+        from api import main
+        sent, rows = [], [{"id": 100}]
+
+        class Store:
+            def purge(self):
+                pass
+
+            def latest(self, limit):
+                return rows[-1:]
+
+            def after(self, last):
+                return [row for row in rows if row["id"] > last]
+
+        async def run():
+            task = asyncio.create_task(main.stream_decisions())
+            await asyncio.sleep(0.5)
+            rows[:] = [{"id": 1}]  # everything expired, and SQLite counted from 1 again
+            await asyncio.sleep(1.5)
+            task.cancel()
+
+        async def broadcast(message):
+            sent.append(message)
+
+        previous, main.store = main.store, Store()
+        real, main.manager.broadcast = main.manager.broadcast, broadcast
+        try:
+            asyncio.run(run())
+        finally:
+            main.store, main.manager.broadcast = previous, real
+        self.assertEqual(sent, ['{"id": 1}'])
+
+    def test_a_new_log_never_reuses_an_id(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = events.Store("sqlite:///" + os.path.join(folder, "log.db").replace("\\", "/"), 30)
+            store.write([dict(query="old", timestamp=datetime.datetime.utcnow() - datetime.timedelta(days=31))])
+            first = store.latest(1)[0]["id"]
+            store.purge()
+            store.write([dict(query="new")])
+            self.assertGreater(store.latest(1)[0]["id"], first)
+            store.engine.dispose()
 
 
 if __name__ == "__main__":
