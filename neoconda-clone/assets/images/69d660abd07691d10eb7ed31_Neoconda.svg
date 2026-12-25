@@ -1,0 +1,13 @@
+<svg width="1336" height="227" viewBox="0 0 1336 227" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="aegis_wordmark_grad" x1="0" y1="0" x2="1336" y2="227" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8C8C8C" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#CFCFCF" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#757575" stop-opacity="0.72"/>
+    </linearGradient>
+  </defs>
+  <text x="50%" y="182" text-anchor="middle"
+        font-family="Space Grotesk, Neue Haas Unica W1G, sans-serif"
+        font-size="230" font-weight="500" letter-spacing="28"
+        fill="url(#aegis_wordmark_grad)">AEGIS</text>
+</svg>
