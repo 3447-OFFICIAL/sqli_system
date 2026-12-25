@@ -1,13 +1,15 @@
-"""Serving the built UI. Run: python -m unittest tests.test_pages"""
+"""Serving the site. Run: python -m unittest tests.test_pages"""
 import asyncio
 import os
 import tempfile
 import unittest
 
 from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from starlette.exceptions import HTTPException
 
-from api.main import Dashboard
+from api.main import Dashboard, app
+from semantiguard import manifest
 
 HTML = "text/html,application/xhtml+xml,*/*;q=0.8"
 
@@ -17,7 +19,8 @@ class Pages(unittest.TestCase):
     def setUpClass(cls):
         cls.folder = tempfile.TemporaryDirectory()
         os.mkdir(os.path.join(cls.folder.name, "assets"))
-        for name, text in (("index.html", "<!doctype html>app"), ("assets/a.js", "js")):
+        for name, text in (("index.html", "<!doctype html>app"), ("assets/a.js", "js"),
+                           ("api-docs.html", "docs"), ("privacy-policy.html", "p"), ("terms-of-service.html", "t")):
             with open(os.path.join(cls.folder.name, name), "w") as handle:
                 handle.write(text)
         cls.app = FastAPI()
@@ -56,14 +59,13 @@ class Pages(unittest.TestCase):
         asyncio.run(call())
         return sent[0]["status"], dict(sent[0]["headers"]).get(b"content-type", b"").decode().split(";")[0]
 
-    def test_every_browser_route_survives_a_refresh(self):
-        for path in ("/", "/product", "/demo", "/guides", "/guides/quickstart", "/guides/operating-modes",
-                     "/guides/decision-log", "/benchmarks", "/status", "/login", "/dashboard", "/dashboard/check",
-                     "/dashboard/system", "/dashboard/decisions", "/dashboard/decisions/42", "/demo/"):
+    def test_every_page_answers_with_and_without_its_extension(self):
+        for path in ("/", "/api-docs", "/api-docs.html", "/privacy-policy", "/privacy-policy.html",
+                     "/terms-of-service", "/terms-of-service.html", "/api-docs/"):
             self.assertEqual(self.get(path), (200, "text/html"), path)
 
-    def test_an_unknown_page_gets_the_app_but_still_says_404(self):
-        for path in ("/nope", "/guides/nope", "/dashboard/decisions/abc"):
+    def test_an_unknown_page_gets_the_home_page_but_still_says_404(self):
+        for path in ("/nope", "/product", "/demo", "/dashboard/decisions/42"):
             self.assertEqual(self.get(path), (404, "text/html"), path)
 
     def test_missing_files_and_api_paths_are_never_answered_with_a_page(self):
@@ -72,10 +74,23 @@ class Pages(unittest.TestCase):
             status, kind = self.get(path)
             self.assertEqual(status, 404, path)
             self.assertNotEqual(kind, "text/html", path)
-        self.assertEqual(self.get("/demo", accept="application/json")[0], 404)
+        self.assertEqual(self.get("/nope", accept="application/json")[0], 404)
 
     def test_real_files_are_served(self):
         self.assertEqual(self.get("/assets/a.js", accept="*/*")[0], 200)
+
+
+SITE = os.path.join(manifest.ROOT, "neoconda-clone")
+
+
+@unittest.skipUnless(os.path.isfile(os.path.join(SITE, "api-docs.html")), "the site is not in this checkout")
+class ApiDocs(unittest.TestCase):
+    def test_the_page_is_routed_and_names_every_endpoint(self):
+        client = TestClient(app)  # no `with`: startup, and so the model, is not needed
+        page = client.get("/api-docs", headers={"accept": HTML})
+        self.assertEqual(page.status_code, 200)
+        for path in [*app.openapi()["paths"], "/ws/alerts"]:
+            self.assertIn(path, page.text)
 
 
 if __name__ == "__main__":
