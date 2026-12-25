@@ -40,6 +40,8 @@ A rule filter followed by six scikit-learn / boosting classifiers and a characte
 
 ## 🎨 Operational Dashboard
 
+The web UI opens on a landing page at `/`; the dashboard is at `/#console`.
+
 The **Aegis Deep Dark 2.0** interface provides real-time situational awareness:
 *   **📊 Traffic Sandbox**: Test payloads against the Sentinel engine with immediate feedback.
 *   **📡 Live WebSocket Stream**: Real-time intercept logs visualized with threat probability gauges.
