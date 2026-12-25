@@ -1,38 +1,28 @@
-"""Adapts SQL-SemantiGuard to the response the API and dashboard already use.
-
-Used when a trained detector exists in data/models/semantiguard (python -m semantiguard.evaluate writes it);
-otherwise the API keeps the older ensemble.
-"""
-import os
-import time
-
+"""Adapts SQL-SemantiGuard to the response the API and dashboard use."""
 import numpy as np
 
-from semantiguard.context import ContextTracker
 from semantiguard.detector import Detector
-from semantiguard.evaluate import MODEL_DIR
-
-
-def available(folder=MODEL_DIR):
-    return os.path.exists(os.path.join(folder, "rest.joblib"))
+from semantiguard.context import ContextTracker
+from semantiguard.manifest import MODEL_DIR, verify
+from semantiguard.proxy import context_features
 
 
 class SemanticPredictor:
+    name = "semantiguard"
+
     def __init__(self, folder=MODEL_DIR):
+        self.version = verify(folder)  # before loading: a changed file is never unpickled
         self.detector = Detector.load(folder)
+        self.endpoints = sorted(n for n in self.detector.profiles.by_name if n != "unknown")
         self.tracker = ContextTracker(self.detector.length_stats)
 
-    def predict(self, query, session="unknown", endpoint="unknown", agent="Mozilla", authenticated=True):
+    def predict(self, query, endpoint="unknown"):
+        """A hand check says what the proxy would say of the statement: no session, no history."""
         name = endpoint if endpoint in self.detector.profiles.by_name else "unknown"
-        features = np.array(self.tracker.features({
-            "session": session, "time": time.time(), "endpoint": name, "agent": agent, "query": query,
-            "authenticated": authenticated, "params": ["query"], "verb": "POST", "size": len(query)}),
-            dtype=np.float32)
+        features = np.array(context_features(self.tracker, {}, query, name), dtype=np.float32)
         out = self.detector.explain(query, name, features)
         p, intents = out["probability"], out["intents"]
         attack = p > 0.5
-        if attack:
-            self.tracker.record_violation(session)
         return {
             "prediction": int(attack),
             "confidence": p if attack else 1 - p,

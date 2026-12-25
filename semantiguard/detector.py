@@ -22,13 +22,19 @@ def train_lgbm(x, y, x_val, y_val, seed):
     return model
 
 
-def design_matrix(model, tokenizer, profiles, queries, endpoints, context):
-    """(160-column matrix, P_bert, mismatch, endpoint specificity)"""
+def _design_matrix(model, tokenizer, profiles, queries, endpoints, context):
+    """(160-column matrix, probs n x 23, P_bert, mismatch, endpoint specificity)"""
     probs, embeddings = sqlbert.encode(model, tokenizer, [normalize(q) for q in queries])
     surprise, mismatch, sharpness = profiles.score(embeddings, probs, endpoints)
     x = np.hstack([np.array([ast_features(q) for q in queries]), embeddings, surprise[:, None], context])
     assert x.shape[1] == 160
-    return x.astype(np.float32), probs[:, sqlbert.ADVERSARIAL].sum(1), mismatch, sharpness
+    return x.astype(np.float32), probs, probs[:, sqlbert.ADVERSARIAL].sum(1), mismatch, sharpness
+
+
+def design_matrix(model, tokenizer, profiles, queries, endpoints, context):
+    """(160-column matrix, P_bert, mismatch, endpoint specificity)"""
+    x, _, p_bert, mismatch, sharpness = _design_matrix(model, tokenizer, profiles, queries, endpoints, context)
+    return x, p_bert, mismatch, sharpness
 
 
 def fuse(p_lgbm, p_bert, mismatch, sharpness, lgbm_weight, alpha):
@@ -41,6 +47,11 @@ class Detector:
         self.model, self.tokenizer, self.profiles, self.lgbm = model, tokenizer, profiles, lgbm
         self.length_stats, self.alpha = length_stats, alpha
 
+    def windows(self, query):
+        """How many SQL-BERT windows scoring `query` takes: the cost a caller can refuse before paying it."""
+        ids = self.tokenizer(normalize(query), add_special_tokens=False)["input_ids"]
+        return len(sqlbert._window_chunks(ids))
+
     def score(self, queries, endpoints, context):
         """Attack probability per query, with the paper's 0.45 / 0.55 weights."""
         x, p_bert, mismatch, sharpness = design_matrix(self.model, self.tokenizer, self.profiles, queries,
@@ -49,12 +60,12 @@ class Detector:
         return fuse(p_lgbm, p_bert, mismatch, sharpness, PAPER_LGBM_WEIGHT, self.alpha)
 
     def explain(self, query, endpoint, context):
-        """One query: the final probability and the parts behind it."""
-        x, p_bert, mismatch, sharpness = design_matrix(self.model, self.tokenizer, self.profiles, [query],
-                                                       [endpoint], context[None, :])
+        """One query: the final probability and the parts behind it (single encoder pass)."""
+        x, probs, p_bert, mismatch, sharpness = _design_matrix(
+            self.model, self.tokenizer, self.profiles, [query], [endpoint], context[None, :]
+        )
         p_lgbm = self.lgbm.predict_proba(x)[:, 1]
         p = fuse(p_lgbm, p_bert, mismatch, sharpness, PAPER_LGBM_WEIGHT, self.alpha)
-        probs, _ = sqlbert.encode(self.model, self.tokenizer, [normalize(query)])
         return {"probability": float(p[0]), "lightgbm": float(p_lgbm[0]), "sqlbert": float(p_bert[0]),
                 "intent_mismatch": float(mismatch[0]), "intents": dict(zip(sqlbert.INTENTS, probs[0].tolist())),
                 "comment_ratio": float(x[0, 18])}

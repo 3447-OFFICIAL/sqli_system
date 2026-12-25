@@ -25,6 +25,7 @@ import pandas as pd
 
 from . import capture
 from .data import skeleton
+from .manifest import write as write_manifest
 
 K = 5
 PER_SHAPE = 50  # training rows taken from one shape, so a few very frequent queries do not dominate
@@ -76,7 +77,8 @@ def validation(name):
 
 def payloads(base):
     """Attack rows of the benchmark's training split that read like something typed into a field."""
-    q = base[(base.split == "train") & (base.label == 1)]["query"].astype(str)
+    keep = (base.split == "train") & (base.label == 1) & (base.get("eval_set", "main") != "stacked")
+    q = base[keep]["query"].astype(str)
     return q[(q.str.len() < 200) & q.str.match(r"""\s*(?:-?\d+|[\w.@%-]{0,20}['"])""")].tolist()
 
 
@@ -98,14 +100,19 @@ def injections(statements, values, n, seed=0):
                          "executions": 1})
 
 
-def additions(live, rows, variant, base=None):
-    """Training and validation rows taken from the captured traffic, in the benchmark's columns."""
+def additions(live, rows, variant, base=None, injected_ratio=0.5):
+    """Training and validation rows taken from the captured traffic, in the benchmark's columns.
+
+    `injected_ratio` controls how many synthetic injected attacks are added relative to captured benign rows
+    for the `legitimate_and_injected` variant (default 0.5, raised from 0.25 to reduce recall collapse).
+    """
     take = live[rows & (live.origin != "ai_written")]
     if variant != "legitimate_and_attacks":
         take = take[take.label == 0]
     take = take.sample(frac=1, random_state=0).groupby(["shape", "label"]).head(PER_SHAPE)
     if variant == "legitimate_and_injected":
-        take = pd.concat([take, injections(take["query"].tolist(), payloads(base), len(take) // 4)], ignore_index=True)
+        n_injected = max(1, int(round(len(take) * injected_ratio)))
+        take = pd.concat([take, injections(take["query"].tolist(), payloads(base), n_injected)], ignore_index=True)
     return pd.DataFrame({"query": take["query"], "label": take.label, "source": "live_" + take.origin,
                          "category": np.where(take.label == 1, "classic", "benign"), "group": take["shape"],
                          "split": np.where(take["shape"].map(validation), "val", "train"), "eval_set": "live"})
@@ -192,18 +199,24 @@ def main():
     parser.add_argument("--variants", nargs="+", default=["legitimate", "legitimate_and_attacks",
                                                           "legitimate_and_injected"])
     parser.add_argument("--app", choices=sorted(capture.APPS), default="wordpress")
+    parser.add_argument("--out", help="Result file (default results/live_retrain[_app].json); variants are merged into it")
+    parser.add_argument("--injected-ratio", type=float, default=0.5,
+                        help="Ratio of synthetic injected attacks to captured benign rows (legitimate_and_injected)")
+    parser.add_argument("--model-out", help="With --final: folder for the model (default data/models/semantiguard_live[_app])")
     args = parser.parse_args()
     capture.use(args.app)
-    assert not (args.final and args.app != "wordpress"), "--final saves the WordPress model only"
     live, base = captured(), data.build(0)
     fold = folds(live, K, 0)
     if args.final:
-        system, _, _ = train(base, additions(live, np.ones(len(live), bool), "legitimate_and_attacks"))
-        system.save(MODEL_DIR)
-        print("saved", MODEL_DIR)
+        system, _, _ = train(base, additions(live, np.ones(len(live), bool), "legitimate_and_injected", base,
+                                             injected_ratio=args.injected_ratio))
+        folder = args.model_out or (MODEL_DIR if args.app == "wordpress" else f"{MODEL_DIR}_{args.app}")
+        system.save(folder)
+        write_manifest(folder, app=args.app, variant="legitimate_and_injected")
+        print("saved", folder)
         return
     suffix = "" if args.app == "wordpress" else "_" + args.app
-    result = os.path.join("results", f"live_retrain{suffix}.json")
+    result = args.out or os.path.join("results", f"live_retrain{suffix}.json")
     kept = {}
     if os.path.exists(result):
         with open(result) as handle:
@@ -218,7 +231,7 @@ def main():
         for f in range(K):
             start = time.time()
             test = (fold == f).to_numpy()
-            extra = additions(live, ~test, variant, base)
+            extra = additions(live, ~test, variant, base, injected_ratio=args.injected_ratio)
             assert not set(extra.group) & set(live[test]["shape"]), "shape leak"
             system, df, p = train(base, extra)
             pooled[test] = score(system, live[test]["query"].astype(str).tolist())

@@ -36,7 +36,7 @@ def run_qa_suite():
     print("      AEGIS SENTINEL: QA & ACCURACY SUITE")
     print("="*60)
     
-    token_res = requests.post(f"{BASE_URL}/token", data={"username": "admin", "password": "admin123"}, timeout=60)
+    token_res = requests.post(f"{BASE_URL}/token", data={"username": "admin", "password": os.environ["AEGIS_ADMIN_PASSWORD"]}, timeout=60)
     token_res.raise_for_status()
     token = token_res.json()["access_token"]
 
@@ -79,7 +79,7 @@ def run_qa_suite():
         except Exception as e:
              print(f"[!] Error on payload: {e}")
              
-        time.sleep(0.1) # Small delay to avoid triggering local rate limt (with varying IP it should be fine, but just in case)
+        time.sleep(1.1)  # the API takes one prediction per client each RATE_LIMIT_SECONDS (1 s)
         
     print("\n" + "="*60)
     print("                QA METRICS SUMMARY")

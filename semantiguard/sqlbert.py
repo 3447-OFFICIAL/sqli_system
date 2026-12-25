@@ -13,6 +13,7 @@ import re
 import time
 from collections import Counter
 
+import numpy as np
 import pandas as pd
 import torch
 from torch import nn
@@ -208,16 +209,84 @@ def train_intent(texts, labels, base=MLM_DIR, epochs=3, size=32, seed=0):
     return model.eval(), tokenizer
 
 
+def _window_chunks(ids, max_len=MAX_LEN, stride=MAX_LEN // 2):
+    """Split a long token id sequence (without special tokens) into overlapping windows."""
+    payload_len = max_len - 2
+    if len(ids) <= payload_len:
+        return [ids]
+    step = max(1, min(stride, payload_len))
+    chunks = []
+    start = 0
+    while start < len(ids):
+        chunk = ids[start:start + payload_len]
+        chunks.append(chunk)
+        if start + payload_len >= len(ids):
+            break
+        start += step
+    return chunks
+
+
 @torch.no_grad()
-def encode(model, tokenizer, texts, size=256):
-    """(intent probabilities n x 23, projection n x 128)"""
-    probs, embeddings = [], []
-    for _, enc in batches(tokenizer, list(texts), size, list(range(len(texts)))):
+def encode(model, tokenizer, texts, size=256, max_len=MAX_LEN):
+    """(intent probabilities n x 23, projection n x 128).
+
+    Statements longer than `max_len` tokens are scored with overlapping sliding windows
+    and reduced by selecting the window with the highest adversarial probability mass,
+    preventing attackers from hiding payloads past token 128.
+    """
+    texts = list(texts)
+    if not texts:
+        return np.zeros((0, len(INTENTS)), dtype=np.float32), np.zeros((0, 128), dtype=np.float32)
+
+    cls_id = tokenizer.cls_token_id
+    sep_id = tokenizer.sep_token_id
+    pad_id = tokenizer.pad_token_id or 0
+    payload_limit = max_len - 2
+
+    # Build windows; fast path keeps 1 window per short text.
+    all_windows = []
+    owners = []
+    raw_enc = tokenizer(texts, add_special_tokens=False, truncation=False)["input_ids"]
+    for i, ids in enumerate(raw_enc):
+        if len(ids) <= payload_limit:
+            all_windows.append([cls_id, *ids, sep_id])
+            owners.append(i)
+        else:
+            for chunk in _window_chunks(ids, max_len=max_len, stride=max_len // 2):
+                all_windows.append([cls_id, *chunk, sep_id])
+                owners.append(i)
+
+    device = model.head.weight.device
+    win_probs, win_embeds = [], []
+    for start in range(0, len(all_windows), size):
+        batch = all_windows[start:start + size]
+        width = max(len(w) for w in batch)
+        input_ids = torch.full((len(batch), width), pad_id, dtype=torch.long, device=device)
+        attention_mask = torch.zeros((len(batch), width), dtype=torch.long, device=device)
+        for r, w in enumerate(batch):
+            length = len(w)
+            input_ids[r, :length] = torch.tensor(w, dtype=torch.long, device=device)
+            attention_mask[r, :length] = 1
         with torch.autocast(DEVICE, dtype=torch.bfloat16, enabled=DEVICE == "cuda"):
-            logits, embedding = model(**enc.to(model.head.weight.device))
-        probs.append(logits.float().softmax(-1).cpu())
-        embeddings.append(embedding.float().cpu())
-    return torch.cat(probs).numpy(), torch.cat(embeddings).numpy()
+            logits, embedding = model(input_ids=input_ids, attention_mask=attention_mask)
+        win_probs.append(logits.float().softmax(-1).cpu())
+        win_embeds.append(embedding.float().cpu())
+
+    probs_all = torch.cat(win_probs).numpy()
+    embeds_all = torch.cat(win_embeds).numpy()
+
+    if len(owners) == len(texts):
+        return probs_all, embeds_all
+
+    # Reduce overlapping windows per original query: pick the most adversarial window.
+    adv_mass = probs_all[:, ADVERSARIAL].sum(axis=1)
+    best_idx = np.full(len(texts), -1, dtype=np.int64)
+    best_score = np.full(len(texts), -1.0, dtype=np.float32)
+    for w_idx, owner in enumerate(owners):
+        if adv_mass[w_idx] > best_score[owner]:
+            best_score[owner] = adv_mass[w_idx]
+            best_idx[owner] = w_idx
+    return probs_all[best_idx], embeds_all[best_idx]
 
 
 if __name__ == "__main__":

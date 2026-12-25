@@ -22,7 +22,7 @@ const BASE_URL = 'http://localhost:8000';
 export function setup() {
   const loginRes = http.post(`${BASE_URL}/token`, {
     username: 'admin',
-    password: 'admin123',
+    password: __ENV.AEGIS_ADMIN_PASSWORD,
   });
   
   if (loginRes.status !== 200) {
