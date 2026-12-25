@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -79,9 +79,13 @@ class ConnectionManager:
     async def broadcast(self, message: str):
         for connection in self.active_connections.copy():
             try:
-                await connection.send_text(message)
-            except Exception:
+                await asyncio.wait_for(connection.send_text(message), SEND_TIMEOUT)
+            except Exception:  # gone, or not reading: it must not hold up the others or the purge
                 self.disconnect(connection)
+                try:
+                    await asyncio.wait_for(connection.close(), SEND_TIMEOUT)  # so the dashboard reconnects
+                except Exception:
+                    pass
 
 
 manager = ConnectionManager()
@@ -139,13 +143,15 @@ async def websocket_endpoint(websocket: WebSocket):
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
+        pass
+    finally:
         manager.disconnect(websocket)
 
 
 class QueryRequest(BaseModel):
     query: str
-    source_ip: str = "192.168.1.105"
-    endpoint: str = "/login"
+    source_ip: str = Field("192.168.1.105", max_length=64)
+    endpoint: str = Field("/login", max_length=256)
 
 
 class QueryResponse(BaseModel):
