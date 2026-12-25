@@ -30,7 +30,8 @@ _NUMBER = re.compile(r"(`[^`]*`)|(?<![\w$])(?:0x[0-9a-f]+|\d+(?:\.\d+)?)(?![\w$]
 
 
 def _strip_single_quoted(sql: str) -> str:
-    return re.sub(r"'(?:[^'\\]|\\.)*'", "''", sql)
+    # the closing quote is optional so that an unclosed string is walked once, not once from every quote in it
+    return re.sub(r"'(?:[^'\\]|\\.)*(')?", lambda m: "''" if m[1] else m[0], sql)
 
 
 def _has_unbalanced_quotes(sql: str) -> bool:

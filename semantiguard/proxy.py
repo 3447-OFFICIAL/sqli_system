@@ -13,7 +13,8 @@ turns them on; the model does not reliably catch stacked queries). Statements ov
 --max-windows SQL-BERT windows, are refused, and so is anything that has to wait longer than --queue-timeout.
 If the model is slow or failing, statements are REFUSED: load must not be able to push traffic onto a weaker
 check. With --on-failure rules the circuit breaker falls back to signature rules when the MODEL fails, trading
-safety for availability; "too large" and "busy" are always refused.
+safety for availability; "too large" and "busy" are always refused, and so is a statement that fails on its own
+while the model works (a lost session store does that to tagged statements).
 """
 import argparse
 import asyncio
@@ -44,7 +45,8 @@ INSPECTED = (0x03, 0x16)  # COM_QUERY, COM_STMT_PREPARE
 MAX_STATEMENT = 64 * 1024
 UNREADABLE = SSL | COMPRESS | ZSTD
 HIDDEN = UNREADABLE | QUERY_ATTRIBUTES  # not offered to clients
-TAG = re.compile(r"^\s*/\*sg\s+(.*?)\*/\s*", re.DOTALL)
+# one \s only: "\s+(.*?)" retries every split of a long run of spaces before giving up on an unclosed tag
+TAG = re.compile(r"^\s*/\*sg\s(.*?)\*/\s*", re.DOTALL)
 
 
 def read_tag(query):
@@ -95,6 +97,10 @@ class TooLarge(Exception):
 
 class Busy(Exception):
     pass
+
+
+class Unscorable(Exception):
+    """This statement cannot be scored although the model works: a failure of its own, not of the model."""
 
 
 def limits(device, max_windows=None, timeout=None):
@@ -214,8 +220,10 @@ class Guard:
                 if windows and windows(query) > self.max_windows:
                     raise TooLarge
                 ready.append((i, query, endpoint, context_features(self.tracker, tag, query, endpoint), tag))
-            except Exception as error:
+            except TooLarge as error:
                 out[i] = error
+            except Exception as error:  # nothing has reached the model yet: a bad tag or a lost session store
+                out[i] = Unscorable(repr(error))
 
         def score(rows):
             scores = self.detector.score([r[1] for r in rows], [r[2] for r in rows],
@@ -223,12 +231,25 @@ class Guard:
             for row, p in zip(rows, scores, strict=True):
                 out[row[0]] = float(p), row[4]
 
+        healthy = []
+
+        def model_works():  # asked once a batch, and only when a statement has failed alone
+            if any(isinstance(result, tuple) for result in out):
+                return True  # it has just scored another statement of this batch
+            if not healthy:
+                try:
+                    self.detector.score(["select 1"], ["unknown"], np.zeros((1, 12), dtype=np.float32))
+                    healthy.append(True)
+                except Exception:
+                    healthy.append(False)
+            return healthy[0]
+
         def split(rows):  # halving finds a breaking statement in about ten calls, not thirty-two
             try:
                 score(rows)
             except Exception as error:
                 if len(rows) == 1:
-                    out[rows[0][0]] = error
+                    out[rows[0][0]] = Unscorable(repr(error)) if model_works() else error
                 else:
                     split(rows[:len(rows) // 2])
                     split(rows[len(rows) // 2:])
@@ -294,21 +315,27 @@ class Guard:
                 self.breaker.success()
                 if key is not None:
                     self.verdicts[key] = p
-                if p > self.threshold and "session" in tag:
-                    try:
-                        self.tracker.record_violation(tag.get("session", "anonymous"))
-                    except Exception:
-                        log.warning("session store unavailable, violation not recorded", exc_info=True)
+                if p > self.threshold and "session" in tag:  # on the worker: the store blocks, features() uses it
+                    self.worker.submit(self.violated, tag["session"])
                 return p > self.threshold, "model", p
             except Busy:
                 return True, "busy", None
             except TooLarge:
                 return True, "too large", None
+            except Unscorable:  # the model works, so this is never a reason to use a weaker check
+                log.error("statement cannot be scored", exc_info=True)
+                return True, "model unavailable", None
             except Exception:
                 log.error("model unavailable", exc_info=True)
         if self.on_failure == "rules":
             return rules_verdict(read_tag(text)[1]), "rules", None
         return True, "model unavailable", None
+
+    def violated(self, session):
+        try:
+            self.tracker.record_violation(session)
+        except Exception:
+            log.warning("session store unavailable, violation not recorded", exc_info=True)
 
     async def scored(self, text):
         """Queue for the model. Waiting is load, not a model failure, so it never counts against the breaker."""
@@ -328,7 +355,7 @@ class Guard:
                 raise Busy from None
         try:
             return await asyncio.wait_for(asyncio.shield(job.done), self.timeout)
-        except TooLarge:
+        except (TooLarge, Unscorable):
             raise
         except Exception:
             if not job.group.failed:  # one failure for the batch: its statements did not fail separately
@@ -378,9 +405,24 @@ async def report(guard, every=60):
             last = now
 
 
-async def read_packet(reader):
+async def read_header(reader):
     header = await reader.readexactly(4)
-    return header, await reader.readexactly(int.from_bytes(header[:3], "little"))
+    return header, int.from_bytes(header[:3], "little")
+
+
+async def read_packet(reader):
+    header, length = await read_header(reader)
+    return header, await reader.readexactly(length)
+
+
+async def relay(reader, writer, length):
+    """Pass `length` bytes on (writer None: drop them) a chunk at a time, so they are never all in memory."""
+    while length:
+        chunk = await reader.readexactly(min(length, 65536))
+        length -= len(chunk)
+        if writer:
+            writer.write(chunk)
+            await writer.drain()
 
 
 async def serve(guard, listen, server):
@@ -397,26 +439,35 @@ async def serve(guard, listen, server):
                     await client_writer.drain()
 
             async def to_server():
-                header, body = await read_packet(client_reader)
+                header, length = await read_header(client_reader)
+                if length > MAX_STATEMENT:  # not signed in yet: the announced size must not cost memory
+                    client_writer.write(error_packet(header[3] + 1, "SemantiGuard: login packet too large"))
+                    await client_writer.drain()
+                    await relay(client_reader, None, length)  # closing on unread data can lose the message
+                    return
+                body = await client_reader.readexactly(length)
                 if not client_acceptable(body):
                     client_writer.write(error_packet(header[3] + 1, "SemantiGuard: disable TLS and compression"))
                     await client_writer.drain()
                     return
                 server_writer.write(header + restrict_client(body, guard.multi_statements))
                 while True:
-                    header, body = await read_packet(client_reader)
-                    if len(body) > MAX_STATEMENT:  # never buffer or forward what will not be inspected
+                    header, length = await read_header(client_reader)
+                    if length > MAX_STATEMENT:  # never buffer or forward what will not be inspected
                         if guard.mode == "observe":
+                            body = await client_reader.readexactly(MAX_STATEMENT)
                             # anything but a statement is file or parameter data, which redaction cannot clean
-                            text = (body[1:MAX_STATEMENT].decode("utf-8", "replace")
+                            text = (body[1:].decode("utf-8", "replace")
                                     if header[3] == 0 and body[0] in INSPECTED else "(oversized data, not logged)")
                             guard.record(text, True, False, "size limit")
                             server_writer.write(header + body)
-                            await server_writer.drain()
+                            await relay(client_reader, server_writer, length - MAX_STATEMENT)
                             continue
                         client_writer.write(error_packet(1, "SemantiGuard: statement too large"))
                         await client_writer.drain()
+                        await relay(client_reader, None, length)
                         return
+                    body = await client_reader.readexactly(length)
                     if header[3] == 0 and body[:1] == bytes([SET_OPTION]) and not guard.multi_statements:
                         client_writer.write(error_packet(1, "SemantiGuard: multi-statements are disabled"))
                         await client_writer.drain()
