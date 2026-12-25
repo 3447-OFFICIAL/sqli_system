@@ -36,6 +36,19 @@ class SkeletonAllowListTests(unittest.TestCase):
             self.assertFalse(al.add(q, "/users"), f"Should reject adding: {q}")
             self.assertFalse(al.allow(q, "/users"), f"Should reject allowing: {q}")
 
+    def test_a_constant_comparison_keeps_its_values(self):
+        for learned, other in [("WHERE 1=0", "WHERE 1=1"), ("WHERE 'a'='b'", "WHERE 'a'='a'"),
+                               ("WHERE id = 5 OR 0", "WHERE id = 5 OR 1"), ("WHERE (2) < (1)", "WHERE (1) < (2)"),
+                               ("WHERE 5 BETWEEN 1 AND 2", "WHERE 5 BETWEEN 1 AND 9")]:
+            al = skeleton.SkeletonAllowList().fit([f"SELECT * FROM users {learned}"])
+            with self.subTest(other=other):
+                self.assertTrue(al.allow(f"SELECT * FROM users {learned}"))
+                self.assertFalse(al.allow(f"SELECT * FROM users {other}"))
+
+    def test_ordinary_values_still_vary(self):
+        al = skeleton.SkeletonAllowList().fit(["SELECT a FROM t WHERE 1=1 AND id = 5 AND n BETWEEN 1 AND 2"])
+        self.assertTrue(al.allow("SELECT a FROM t WHERE 1=1 AND id = 9 AND n BETWEEN 3 AND 40"))
+
     def test_save_and_load_roundtrip(self):
         al = skeleton.SkeletonAllowList().fit(["SELECT a FROM t WHERE id = 1"], ["/items"])
         with tempfile.TemporaryDirectory() as tmp:

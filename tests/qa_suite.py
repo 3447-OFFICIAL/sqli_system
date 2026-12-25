@@ -79,7 +79,7 @@ def run_qa_suite():
         except Exception as e:
              print(f"[!] Error on payload: {e}")
              
-        time.sleep(0.1) # Small delay to avoid triggering local rate limt (with varying IP it should be fine, but just in case)
+        time.sleep(1.1)  # the API takes one prediction per client each RATE_LIMIT_SECONDS (1 s)
         
     print("\n" + "="*60)
     print("                QA METRICS SUMMARY")

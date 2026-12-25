@@ -26,6 +26,13 @@ _HIGH_RISK = re.compile(
     re.I,
 )
 _COMMENTS = re.compile(r"/\*|--|#")
+# Conditions made only of constants (1=0, 'a'='b', OR 1): their values decide which rows come back.
+_LIT = r"""(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|\d+(?:\.\d+)?|true|false|null)"""
+_COMPARED = re.compile(rf"(?<![\w$.`]){_LIT}[\s)]*(?:(?:\bnot\s+)?\bbetween\b[\s(]*{_LIT}\s+and"
+                       rf"|<=>|<>|!=|<=|>=|=|<|>|(?:\bnot\s+)?\b(?:like|in)\b|\bis\b)[\s(]*{_LIT}(?![\w$`])")
+_RANGE = re.compile(rf"\bbetween\s+{_LIT}\s+and\s+{_LIT}")
+_ALONE = re.compile(rf"(?:\b(?:where|and|or|xor|having|on|not|when)\b|&&|\|\|)[\s(]*{_LIT}[\s)]*"
+                    r"(?=$|;|\b(?:and|or|xor|order|group|limit|having|union|then)\b|&&|\|\|)")
 
 
 def _strip_single_quoted(sql: str) -> str:
@@ -68,7 +75,11 @@ def query_shape(sql: str) -> str:
     """Canonical query shape ignoring literal values and homogeneous IN-list lengths."""
     text = _strip_single_quoted(str(sql))
     text = _data_skeleton(text)
-    return re.sub(r"(0|'')(?:\s*,\s*(?:0|''))+", r"\1", text).strip().lower()
+    shape = re.sub(r"(0|'')(?:\s*,\s*(?:0|''))+", r"\1", text).strip().lower()
+    # ponytail: a pattern, not an evaluator; constant arithmetic such as OR 2-1 is not recognised
+    raw = str(sql).lower()
+    constants = _COMPARED.findall(raw) + _ALONE.findall(_RANGE.sub("between ?", raw))
+    return f"{shape} :: {' | '.join(constants)}" if constants else shape
 
 
 class SkeletonAllowList:
