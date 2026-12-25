@@ -36,7 +36,7 @@ def run_qa_suite():
     print("      AEGIS SENTINEL: QA & ACCURACY SUITE")
     print("="*60)
     
-    token_res = requests.post(f"{BASE_URL}/token", data={"username": "admin", "password": "admin123"}, timeout=60)
+    token_res = requests.post(f"{BASE_URL}/token", data={"username": "admin", "password": os.environ["AEGIS_ADMIN_PASSWORD"]}, timeout=60)
     token_res.raise_for_status()
     token = token_res.json()["access_token"]
 

@@ -407,7 +407,10 @@ async def serve(guard, listen, server):
                     header, body = await read_packet(client_reader)
                     if len(body) > MAX_STATEMENT:  # never buffer or forward what will not be inspected
                         if guard.mode == "observe":
-                            guard.record(body[1:MAX_STATEMENT].decode("utf-8", "replace"), True, False, "size limit")
+                            # anything but a statement is file or parameter data, which redaction cannot clean
+                            text = (body[1:MAX_STATEMENT].decode("utf-8", "replace")
+                                    if header[3] == 0 and body[0] in INSPECTED else "(oversized data, not logged)")
+                            guard.record(text, True, False, "size limit")
                             server_writer.write(header + body)
                             await server_writer.drain()
                             continue
