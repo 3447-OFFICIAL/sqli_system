@@ -31,6 +31,9 @@ jobs:
     name: API smoke test (Docker Compose)
     needs: unit
     runs-on: ubuntu-latest
+    env:
+      # a throwaway for this run: compose hands it to the API and the QA script signs in with it
+      AEGIS_ADMIN_PASSWORD: ci-smoke-${{ github.run_id }}
     steps:
     - uses: actions/checkout@v4
     - name: Build and start the API
