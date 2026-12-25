@@ -125,7 +125,7 @@ npm run dev            # npm run lint, npm test and npm run build check it
 | **WebSocket Stream** | `ws://localhost:8000/ws/alerts` (send the JWT as the first message) |
 
 #### Environment Variables (API Security)
-In development, ephemeral defaults are generated with warnings; in production (`AEGIS_ENV=production`),
+In development, ephemeral values are generated with warnings (an unset password is printed in the API's log); in production (`AEGIS_ENV=production`),
 `SECRET_KEY` and `AEGIS_ADMIN_PASSWORD` are required.
 
 | Variable | Default (dev) | Purpose |
@@ -133,7 +133,7 @@ In development, ephemeral defaults are generated with warnings; in production (`
 | `AEGIS_ENV` | `development` | Set to `production` to enforce required secrets |
 | `SECRET_KEY` | ephemeral random | JWT signing secret |
 | `AEGIS_ADMIN_USER` | `admin` | Operator username |
-| `AEGIS_ADMIN_PASSWORD` | `admin123` | Operator password (hashed with bcrypt at startup) |
+| `AEGIS_ADMIN_PASSWORD` | random, printed at start | Operator password (hashed with bcrypt at startup) |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed CORS origins |
 | `RATE_LIMIT_SECONDS` | `1.0` | Per-client rate limit on `/predict` |
 | `MAX_PAYLOAD_SIZE` | `2048` | Maximum query length accepted by `/predict` |

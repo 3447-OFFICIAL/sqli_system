@@ -32,8 +32,9 @@ _admin_password = os.getenv("AEGIS_ADMIN_PASSWORD")
 if not _admin_password:
     if _IS_PRODUCTION:
         raise RuntimeError("AEGIS_ADMIN_PASSWORD must be set when AEGIS_ENV=production.")
-    _admin_password = "admin123"
-    logger.warning("AEGIS_ADMIN_PASSWORD is not set; using development default password.")
+    _admin_password = secrets.token_urlsafe(12)
+    # printed on purpose: it is the only way to read it, and it lasts until the process ends
+    logger.warning("AEGIS_ADMIN_PASSWORD is not set; generated one for this run: %s", _admin_password)
 
 
 def _hash_password(password: str) -> bytes:

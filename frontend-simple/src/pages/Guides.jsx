@@ -71,7 +71,7 @@ export DATABASE_URL=sqlite:////var/lib/aegis/decisions.db  # bash`}</pre>
       <h2>4. Start the API and console</h2>
       <pre>{`uvicorn api.main:app --port 8000
 npm --prefix frontend-simple run dev`}</pre>
-      <p>The console is at <code>http://localhost:5173</code>. In development the sign-in is <code>admin</code> with the development password from the README. With <code>AEGIS_ENV=production</code> you must set <code>SECRET_KEY</code> and <code>AEGIS_ADMIN_PASSWORD</code>. The API’s own reference is at <a className="link" href={`${API_BASE}/docs`}>{`${API_BASE}/docs`}</a> while the API is running.</p>
+      <p>The console is at <code>http://localhost:5173</code>. In development the sign-in is <code>admin</code>. Set <code>AEGIS_ADMIN_PASSWORD</code>, or use the one the API prints when it starts without it. With <code>AEGIS_ENV=production</code> you must set <code>SECRET_KEY</code> and <code>AEGIS_ADMIN_PASSWORD</code>. The API’s own reference is at <a className="link" href={`${API_BASE}/docs`}>{`${API_BASE}/docs`}</a> while the API is running.</p>
 
       <h2>5. Start the proxy in observe mode</h2>
       <pre>python -m semantiguard.proxy --listen 127.0.0.1:3307 --server 127.0.0.1:3306 --mode observe</pre>

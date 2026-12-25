@@ -102,7 +102,8 @@ class AuthAndDatasetTests(unittest.TestCase):
         user_record = next(iter(auth.FAKE_USERS_DB.values()))
         self.assertIn("password_hash", user_record)
         self.assertNotIn("password", user_record)
-        self.assertTrue(auth.authenticate_user(user_record["username"], os.getenv("AEGIS_ADMIN_PASSWORD", "admin123")))
+        password = os.getenv("AEGIS_ADMIN_PASSWORD") or auth._admin_password
+        self.assertTrue(auth.authenticate_user(user_record["username"], password))
         self.assertFalse(auth.authenticate_user(user_record["username"], "wrong-password"))
         token = auth.create_access_token({"sub": user_record["username"]})
         self.assertIsNotNone(auth.verify_token(token))

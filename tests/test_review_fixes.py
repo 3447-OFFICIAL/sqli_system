@@ -1,8 +1,12 @@
 """Findings from the security review of 71162c0: log redaction, live-feed auth, batch cost."""
 import asyncio
+import os
+import subprocess
+import sys
 import unittest
 
 from semantiguard import events, proxy
+from semantiguard.skeleton import SkeletonAllowList
 
 SECRET = "s3cretvalue"
 
@@ -125,6 +129,76 @@ class BatchCost(unittest.TestCase):
 
         self.assertEqual([v[1] for v in asyncio.run(run())], ["model"] * 9)
         self.assertLessEqual(max(model.sizes) * 4, 10)
+
+
+class DefaultPassword(unittest.TestCase):
+    def start(self, **env):
+        clean = {k: v for k, v in os.environ.items() if not k.startswith("AEGIS_")}
+        code = ("from api import auth; "
+                "print(bool(auth.authenticate_user('admin', 'admin123')))")
+        return subprocess.run([sys.executable, "-c", code], env={**clean, **env}, capture_output=True, text=True)
+
+    def test_there_is_no_built_in_password(self):
+        run = self.start()
+        self.assertEqual(run.stdout.strip(), "False", run.stderr)
+        self.assertIn("generated", run.stderr)  # the operator has to be able to read the one in use
+
+    def test_a_configured_password_is_used_and_never_printed(self):
+        run = self.start(AEGIS_ADMIN_PASSWORD="admin123")
+        self.assertEqual(run.stdout.strip(), "True", run.stderr)
+        self.assertNotIn("admin123", run.stderr)
+
+
+class AllowList(unittest.TestCase):
+    def test_a_statement_that_reads_two_ways_is_not_allowed(self):
+        allow = SkeletonAllowList().fit(["SELECT * FROM u WHERE a='bob'"])
+        self.assertTrue(allow.allow("SELECT * FROM u WHERE a='alice'"))
+        self.assertTrue(allow.allow(r"SELECT * FROM u WHERE a='a\\b'"))  # both readings agree
+        for sql in [r"SELECT * FROM u WHERE a='\' OR 1=1 -- '", "SELECT * FROM u WHERE a='\ufffd'"]:
+            with self.subTest(sql=sql):
+                self.assertFalse(allow.allow(sql))
+
+
+class Oversized(unittest.TestCase):
+    def logged(self, command):
+        rows = []
+
+        class Log:
+            def record(self, **row):
+                rows.append(row["query"])
+
+        async def run():
+            def packet(sequence, body):
+                return len(body).to_bytes(3, "little") + bytes([sequence]) + body
+
+            async def mysql(reader, writer):
+                writer.write(packet(0, b"\x0a8.0\x00" + bytes(40)))
+                while await reader.read(65536):
+                    pass
+                writer.close()
+
+            server = await asyncio.start_server(mysql, "127.0.0.1", 0)
+            guard = proxy.Guard(None, mode="observe", log=Log())
+            front = await proxy.serve(guard, ("127.0.0.1", 0), server.sockets[0].getsockname()[:2])
+            reader, writer = await asyncio.open_connection(*front.sockets[0].getsockname()[:2])
+            await proxy.read_packet(reader)
+            writer.write(packet(1, bytes(32)))  # the handshake answer
+            writer.write(packet(0, bytes([command]) + SECRET.encode() + b"x" * proxy.MAX_STATEMENT))
+            await writer.drain()
+            for _ in range(200):
+                if rows:
+                    break
+                await asyncio.sleep(0.01)
+            writer.close()
+            front.close()
+            server.close()
+
+        asyncio.run(run())
+        return rows
+
+    def test_only_a_statement_has_its_text_logged(self):
+        self.assertIn(SECRET, self.logged(0x03)[0])  # COM_QUERY
+        self.assertNotIn(SECRET, self.logged(0x18)[0])  # COM_STMT_SEND_LONG_DATA
 
 
 if __name__ == "__main__":

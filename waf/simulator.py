@@ -1,3 +1,4 @@
+import os
 import requests
 import json
 import time
@@ -7,7 +8,7 @@ API_URL = "http://localhost:8000"
 def get_auth_token():
     print("[*] Authenticating with WAF API...")
     try:
-        res = requests.post(f"{API_URL}/token", data={"username": "admin", "password": "admin123"})
+        res = requests.post(f"{API_URL}/token", data={"username": "admin", "password": os.environ["AEGIS_ADMIN_PASSWORD"]})
         if res.status_code == 200:
             return res.json()["access_token"]
         print("[!] Authentication failed.")
