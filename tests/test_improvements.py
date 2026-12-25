@@ -65,6 +65,16 @@ class SkeletonAllowListTests(unittest.TestCase):
             "UPDATE t SET a = 'yy', b = -22 WHERE t.c LIKE 'q%' AND d NOT IN ('z') LIMIT 20, 30"))
         self.assertTrue(al.allow("INSERT INTO t (a, b) VALUES (2, 'other')"))
 
+    def test_a_value_of_another_kind_is_another_shape(self):
+        al = skeleton.SkeletonAllowList().fit(["SELECT a FROM t WHERE col = 'x'", "SELECT a FROM t WHERE id = 5",
+                                               "SELECT a FROM t WHERE k IN ('a', 'b')"])
+        for other in ["col = 0", "col = true", "col = 0x0", "col = -'x'", 'col = "col"', 'id = "id"',
+                      "k IN ('a', 0)", "col = '\\' OR 1=1 -- '", "col = '\ufffd'"]:
+            with self.subTest(other=other):
+                self.assertFalse(al.allow(f"SELECT a FROM t WHERE {other}"))
+        self.assertTrue(al.allow("SELECT a FROM t WHERE k IN ('z')"))
+        self.assertTrue(al.allow("SELECT a FROM t WHERE id = -7"))
+
     def test_ordinary_values_still_vary(self):
         al = skeleton.SkeletonAllowList().fit(["SELECT a FROM t WHERE 1=1 AND id = 5 AND n BETWEEN 1 AND 2"])
         self.assertTrue(al.allow("SELECT a FROM t WHERE 1=1 AND id = 9 AND n BETWEEN 3 AND 40"))

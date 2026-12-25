@@ -117,9 +117,10 @@ families are split before any variant is derived, so test payloads have no varia
 
 * **CSIC 2010** (never trained on; most of its anomalies are not SQL injection): 22.8 % of anomalous requests
   flagged, 3.3 % of normal ones.
-> The allow-list has since become stricter about which values it ignores. Re-run on the same captures:
-> WordPress is unchanged; Redmine's allow-listed share of legitimate statements is 94.2% (was 95.9%) and its
-> false-positive rate 3.3% (was 2.1%). Lists saved with `save()` before this change need to be learned again.
+> The allow-list has since become stricter, and the figures below predate that. Re-run on the same captures:
+> legitimate statements allow-listed are 95.5% for WordPress (was 99.3%) and 90.9% for Redmine (was 95.9%);
+> false positives are 3.1% (was 0.3%) and 6.6% (was 2.1%). Much of this comes from refusing quoted text whose
+> end depends on the server's backslash handling. Lists saved with `save()` before this need learning again.
 
 * **Live captures with `SkeletonAllowList` + frozen SQL-SemantiGuard** (`python -m semantiguard.eval_allowlist`,
   80/20 split of distinct legitimate statements, raw numbers in `results/allowlist_eval.json`):

@@ -61,7 +61,10 @@ def is_safe_for_allowlist(query: str) -> bool:
     """Conservative structural safety gate before allowing a query to match/enter the allow-list."""
     if not query or not isinstance(query, str):
         return False
-    if "\x00" in query:
+    if "\x00" in query or "\ufffd" in query:  # U+FFFD: bytes the proxy could not decode
+        return False
+    # NO_BACKSLASH_ESCAPES, and charsets such as GBK, can end a string somewhere else than this reads it
+    if "\\" in query and (not query.isascii() or _strip_single_quoted(query) != re.sub(r"'[^']*'", "''", query)):
         return False
     if _has_unbalanced_quotes(query):
         return False
@@ -73,8 +76,14 @@ def is_safe_for_allowlist(query: str) -> bool:
     return True
 
 
-def _is_literal(token: str) -> bool:
-    return token[0] in "'\"" or bool(_NUMERIC.match(token)) or token in ("true", "false", "null")
+def _kind(token: str):
+    """The placeholder for a value, or None. Kinds differ because MySQL compares col = 'x' and col = 0 very
+    differently. Double-quoted text is not a value here: under ANSI_QUOTES it names a column."""
+    if token[0] == "'":
+        return "?s"
+    if _NUMERIC.match(token):
+        return "?x" if token.startswith("0x") else "?n"
+    return None
 
 
 def _is_column(token: str) -> bool:
@@ -104,10 +113,11 @@ def query_shape(sql: str) -> str:
                          or (before == "," and closed_values))
         elif token == ")":
             closed_values = lists.pop() if lists else False
-        if not _is_literal(token):
+        kind = _kind(token)
+        if not kind:
             out.append(token)
             continue
-        sign = 1 if before == "-" else 0  # a negative value is one value
+        sign = 1 if before == "-" and kind == "?n" else 0  # a negative number is one value
         at = i - sign
         prev = tokens[at - 1] if at else ""
         data = ((prev in _COMPARISONS and column_before(at - 1))
@@ -118,8 +128,8 @@ def query_shape(sql: str) -> str:
                 or (prev == "," and at > 2 and tokens[at - 3] == "limit"))
         if data and sign:
             out.pop()
-        out.append("?" if data else token)
-    return re.sub(r"\?(?: , \?)+", "?", " ".join(out))
+        out.append(kind if data else token)
+    return re.sub(r"(\?[snx])(?: , \1)+", r"\1", " ".join(out))
 
 
 class SkeletonAllowList:
