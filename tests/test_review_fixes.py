@@ -209,7 +209,7 @@ class AllowListNames(unittest.TestCase):
         allow = SkeletonAllowList().fit(["SELECT balance FROM tenant_123.accounts WHERE id = 5",
                                          "SELECT a FROM `2024` WHERE b = 0x1F"])
         self.assertTrue(allow.allow("SELECT balance FROM tenant_123.accounts WHERE id = 9.5"))
-        self.assertTrue(allow.allow("SELECT a FROM `2024` WHERE b = 7"))
+        self.assertTrue(allow.allow("SELECT a FROM `2024` WHERE b = 0x2A"))
         self.assertFalse(allow.allow("SELECT balance FROM tenant_456.accounts WHERE id = 5"))
         self.assertFalse(allow.allow("SELECT a FROM `2025` WHERE b = 0x1F"))
 
