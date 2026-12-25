@@ -86,6 +86,14 @@ class SkeletonAllowListTests(unittest.TestCase):
             skeleton.query_shape(sql)
             self.assertLess(time.perf_counter() - start, 1.0)
 
+    def test_doubled_quotes_and_negative_ranges_still_vary(self):
+        al = skeleton.SkeletonAllowList().fit(["SELECT a FROM t WHERE name = 'O''Reilly'",
+                                               "SELECT a FROM t WHERE n BETWEEN -10 AND 10"])
+        self.assertTrue(al.allow("SELECT a FROM t WHERE name = 'D''Angelo'"))
+        self.assertTrue(al.allow("SELECT a FROM t WHERE name = 'Smith'"))
+        self.assertTrue(al.allow("SELECT a FROM t WHERE n BETWEEN -20 AND 20"))
+        self.assertFalse(al.allow("SELECT a FROM t WHERE n BETWEEN -20 AND 20 OR 1"))
+
     def test_save_and_load_roundtrip(self):
         al = skeleton.SkeletonAllowList().fit(["SELECT a FROM t WHERE id = 1"], ["/items"])
         with tempfile.TemporaryDirectory() as tmp:
