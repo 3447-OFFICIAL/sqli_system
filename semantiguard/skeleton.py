@@ -12,7 +12,6 @@ import json
 import re
 from typing import Dict, Iterable, Optional, Set
 
-from .data import skeleton as _data_skeleton
 from .normalize import normalize
 
 _HIGH_RISK = re.compile(
@@ -31,10 +30,11 @@ _COMMENTS = re.compile(r"/\*|--|#")
 _TOKEN = re.compile(r"""'(?:[^'\\]++|\\.)*+'?|"(?:[^"\\]++|\\.)*+"?|`[^`]*+`?|[\w$]++(?:\.\d++)?|&&|\|\|"""
                     r"""|<=>|<>|!=|<=|>=|[^\s\w$]""")
 _NUMERIC = re.compile(r"(?:0x[0-9a-f]+|\d+(?:\.\d+)?)$")
-_OPENS = {"where", "having", "on", "when", "and", "or", "xor", "&&", "||"}
-_CLOSES = {"order", "group", "limit", "union", "then", ";"}
-_CONSTANT_WORDS = {"not", "in", "like", "is", "between", "and", "null", "true", "false", "div", "mod", "regexp",
-                   "rlike", "binary"}
+_COMPARISONS = {"=", "<>", "!=", "<", ">", "<=", ">=", "<=>", "like"}
+# words that cannot be the column a value is compared with
+_KEYWORDS = {"and", "or", "xor", "not", "where", "having", "on", "when", "select", "then", "else", "in", "like", "is",
+             "between", "values", "limit", "offset", "by", "if", "case", "end", "from", "null", "true", "false", "div",
+             "mod", "binary", "regexp", "rlike"}
 
 
 def _strip_single_quoted(sql: str) -> str:
@@ -73,38 +73,53 @@ def is_safe_for_allowlist(query: str) -> bool:
     return True
 
 
-def _constant_conditions(sql: str) -> list:
-    """The conditions that name no column (1=0, 'a'='b', 2-1, 1 IN (0)): their values decide the result."""
-    found, term, between = [], None, False
+def _is_literal(token: str) -> bool:
+    return token[0] in "'\"" or bool(_NUMERIC.match(token)) or token in ("true", "false", "null")
 
-    def close():
-        words = [t for t in term or () if t[0].isalpha() or t[0] in "_$`"]
-        literal = any(t[0] in "'\"" or _NUMERIC.match(t) or t in ("true", "false", "null") for t in term or ())
-        if literal and all(t in _CONSTANT_WORDS for t in words):
-            found.append(" ".join(term))
 
-    for token in _TOKEN.findall(sql.lower()):
-        if token == "and" and between:  # the "and" of BETWEEN x AND y belongs to its condition
-            between = False
-        elif token in _OPENS or token in _CLOSES:
-            close()
-            term, between = ([] if token in _OPENS else None), False
-            continue
-        if term is not None:
-            between = between or token == "between"
-            term.append(token)
-    close()
-    return found
+def _is_column(token: str) -> bool:
+    return token.startswith("`") or (bool(re.match(r"[\w$]+$", token)) and token not in _KEYWORDS
+                                     and not _NUMERIC.match(token))
 
 
 def query_shape(sql: str) -> str:
-    """Canonical query shape ignoring literal values and homogeneous IN-list lengths."""
-    text = _strip_single_quoted(str(sql))
-    text = _data_skeleton(text)
-    shape = re.sub(r"(0|'')(?:\s*,\s*(?:0|''))+", r"\1", text).strip().lower()
-    # ponytail: not an evaluator; a constant hidden in a function call such as IF(1=0, ...) is not recognised
-    constants = _constant_conditions(str(sql))
-    return f"{shape} :: {' | '.join(constants)}" if constants else shape
+    """The query with "?" for the values an application varies, and everything else exactly as written.
+
+    A value becomes "?" only where it is plainly data: compared with a column, in a column's IN list or BETWEEN
+    range, in VALUES, or after LIMIT / OFFSET. Anywhere else (1=0, OR 1, IF(1=0, ..), 2-1) it keeps its value,
+    because there it can decide what the statement does.
+    """
+    tokens = _TOKEN.findall(str(sql).lower())
+    out, lists, closed_values = [], [], False  # lists: for each open "(", whether it holds a column's values
+
+    def column_before(i):  # the token ahead of position i, skipping one "not"
+        if i > 0 and tokens[i - 1] == "not":
+            i -= 1
+        return i > 0 and _is_column(tokens[i - 1])
+
+    for i, token in enumerate(tokens):
+        before = tokens[i - 1] if i else ""
+        if token == "(":
+            lists.append((before == "in" and column_before(i - 1)) or before == "values"
+                         or (before == "," and closed_values))
+        elif token == ")":
+            closed_values = lists.pop() if lists else False
+        if not _is_literal(token):
+            out.append(token)
+            continue
+        sign = 1 if before == "-" else 0  # a negative value is one value
+        at = i - sign
+        prev = tokens[at - 1] if at else ""
+        data = ((prev in _COMPARISONS and column_before(at - 1))
+                or (lists and lists[-1] and prev in ("(", ","))
+                or (prev == "between" and column_before(at - 1))
+                or (prev == "and" and at > 3 and tokens[at - 3] == "between" and column_before(at - 3))
+                or prev in ("limit", "offset")
+                or (prev == "," and at > 2 and tokens[at - 3] == "limit"))
+        if data and sign:
+            out.pop()
+        out.append("?" if data else token)
+    return re.sub(r"\?(?: , \?)+", "?", " ".join(out))
 
 
 class SkeletonAllowList:

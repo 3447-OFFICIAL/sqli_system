@@ -48,6 +48,23 @@ class SkeletonAllowListTests(unittest.TestCase):
                 self.assertTrue(al.allow(f"SELECT * FROM users {learned}"))
                 self.assertFalse(al.allow(f"SELECT * FROM users {other}"))
 
+    def test_a_constant_is_never_ignored_wherever_it_sits(self):
+        for template in ["SELECT * FROM t WHERE {} FOR UPDATE", "SELECT * FROM a JOIN b ON {} LEFT JOIN c ON a.x = c.x",
+                         "SELECT * FROM (SELECT * FROM t WHERE {}) AS x", "SELECT * FROM t WHERE id IN (SELECT a FROM u WHERE {})",
+                         "SELECT IF({}, a, b) FROM t", "SELECT * FROM t WHERE {} WINDOW w AS (PARTITION BY a)"]:
+            al = skeleton.SkeletonAllowList().fit([template.format("1=0")])
+            with self.subTest(template=template):
+                self.assertTrue(al.allow(template.format("1=0")))
+                self.assertFalse(al.allow(template.format("1=1")))
+
+    def test_column_values_vary_in_the_usual_places(self):
+        al = skeleton.SkeletonAllowList().fit(
+            ["UPDATE t SET a = 'x', b = -1 WHERE t.c LIKE 'p%' AND d NOT IN ('a', 'b') LIMIT 5, 10",
+             "INSERT INTO t (a, b) VALUES (1, 'x')"])
+        self.assertTrue(al.allow(
+            "UPDATE t SET a = 'yy', b = -22 WHERE t.c LIKE 'q%' AND d NOT IN ('z') LIMIT 20, 30"))
+        self.assertTrue(al.allow("INSERT INTO t (a, b) VALUES (2, 'other')"))
+
     def test_ordinary_values_still_vary(self):
         al = skeleton.SkeletonAllowList().fit(["SELECT a FROM t WHERE 1=1 AND id = 5 AND n BETWEEN 1 AND 2"])
         self.assertTrue(al.allow("SELECT a FROM t WHERE 1=1 AND id = 9 AND n BETWEEN 3 AND 40"))
