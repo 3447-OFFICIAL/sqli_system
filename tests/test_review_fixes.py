@@ -154,7 +154,8 @@ class AllowList(unittest.TestCase):
         allow = SkeletonAllowList().fit(["SELECT * FROM u WHERE a='bob'"])
         self.assertTrue(allow.allow("SELECT * FROM u WHERE a='alice'"))
         self.assertTrue(allow.allow(r"SELECT * FROM u WHERE a='a\\b'"))  # both readings agree
-        for sql in [r"SELECT * FROM u WHERE a='\' OR 1=1 -- '", "SELECT * FROM u WHERE a='\ufffd'"]:
+        for sql in [r"SELECT * FROM u WHERE a='\' OR 1=1 -- '", "SELECT * FROM u WHERE a='\ufffd'",
+                    "SELECT * FROM u WHERE a='\u5b57\\\\'"]:  # GBK can eat a backslash after a wide character
             with self.subTest(sql=sql):
                 self.assertFalse(allow.allow(sql))
 

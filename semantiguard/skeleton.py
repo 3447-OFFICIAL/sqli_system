@@ -54,8 +54,9 @@ def is_safe_for_allowlist(query: str) -> bool:
         return False
     if "\x00" in query or "\ufffd" in query:  # U+FFFD: bytes the proxy could not decode
         return False
-    # NO_BACKSLASH_ESCAPES ends a string at a different quote; refuse what the two readings disagree on
-    if "\\" in query and _strip_single_quoted(query) != re.sub(r"'[^']*'", "''", query):
+    # NO_BACKSLASH_ESCAPES ends a string at a different quote, and charsets such as GBK can swallow a backslash
+    # that follows a wide character. Refuse a backslash whenever either could move where a string ends.
+    if "\\" in query and (not query.isascii() or _strip_single_quoted(query) != re.sub(r"'[^']*'", "''", query)):
         return False
     if _has_unbalanced_quotes(query):
         return False
