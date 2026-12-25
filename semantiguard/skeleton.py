@@ -27,7 +27,7 @@ _HIGH_RISK = re.compile(
 _COMMENTS = re.compile(r"/\*|--|#")
 # One pass over the raw text. A string takes everything up to its end, or to the end of the text, so no
 # input makes this backtrack.
-_TOKEN = re.compile(r"""'(?:[^'\\]++|\\.)*+'?|"(?:[^"\\]++|\\.)*+"?|`[^`]*+`?|[\w$]++(?:\.\d++)?|&&|\|\|"""
+_TOKEN = re.compile(r"""'(?:[^'\\]++|\\.|'')*+'?|"(?:[^"\\]++|\\.|"")*+"?|`[^`]*+`?|[\w$]++(?:\.\d++)?|&&|\|\|"""
                     r"""|<=>|<>|!=|<=|>=|[^\s\w$]""")
 _NUMERIC = re.compile(r"(?:0x[0-9a-f]+|\d+(?:\.\d+)?)$")
 _COMPARISONS = {"=", "<>", "!=", "<", ">", "<=", ">=", "<=>", "like"}
@@ -122,10 +122,13 @@ def query_shape(sql: str) -> str:
         sign = 1 if before == "-" and kind == "?n" else 0  # a negative number is one value
         at = i - sign
         prev = tokens[at - 1] if at else ""
+        low = at - 2  # where a BETWEEN lower bound sits, ahead of "and"
+        if low > 0 and tokens[low - 1] == "-":
+            low -= 1
         data = ((prev in _COMPARISONS and column_before(at - 1))
                 or (lists and lists[-1] and prev in ("(", ","))
                 or (prev == "between" and column_before(at - 1))
-                or (prev == "and" and at > 3 and tokens[at - 3] == "between" and column_before(at - 3))
+                or (prev == "and" and low > 0 and tokens[low - 1] == "between" and column_before(low - 1))
                 or prev in ("limit", "offset")
                 or (prev == "," and at > 2 and tokens[at - 3] == "limit"))
         if data and sign:
