@@ -55,3 +55,21 @@ data/
 
 # per-query scores contain third-party payload text
 results/semantiguard_scores_seed0.csv
+
+# AI coding assistant configs, caches, and generated metadata
+.claude/
+.claudeignore
+CLAUDE.md
+.cursor/
+.cursorrules
+.codex/
+.gemini/
+GEMINI.md
+.antigravity/
+.copilot/
+.github/copilot-instructions.md
+.aider*
+.ai/
+AGENTS.md
+.mcp.json
+mcp.json
