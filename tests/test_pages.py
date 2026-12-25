@@ -84,7 +84,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(self.get("/assets/a.js", accept="*/*")[0], 200)
 
 
-SITE = os.path.join(manifest.ROOT, "neoconda-clone")
+SITE = os.path.join(manifest.ROOT, "sentinel-aegis")
 
 
 @unittest.skipUnless(os.path.isfile(os.path.join(SITE, "api-docs.html")), "the site is not in this checkout")

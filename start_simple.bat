@@ -24,9 +24,9 @@ if not exist "%VENV%\Scripts\python.exe" (
 echo [1/2] Deploying Backend API Gateway (Port 8000)...
 start "Aegis API" cmd /k ".\%VENV%\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --reload"
 
-:: Launch Website (neoconda-clone)
+:: Launch Website (sentinel-aegis)
 echo [2/2] Launching Website (Port 5173)...
-start "Neoconda Site" cmd /k ".\%VENV%\Scripts\python.exe -m http.server 5173 --bind 127.0.0.1 --directory neoconda-clone"
+start "Sentinel Aegis Site" cmd /k ".\%VENV%\Scripts\python.exe -m http.server 5173 --bind 127.0.0.1 --directory sentinel-aegis"
 
 echo.
 echo [SUCCESS] Stack Operational.

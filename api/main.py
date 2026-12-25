@@ -281,7 +281,7 @@ def healthz():
 
 
 class Dashboard(StaticFiles):
-    """The cloned Neoconda site served directly as the frontend."""
+    """The Sentinel Aegis site served directly as the frontend."""
 
     PAGES = re.compile(r"/(api-docs|privacy-policy|terms-of-service)(\.html)?|/")
     NOT_PAGES = {"token", "predict", "logs", "endpoints", "healthz", "ws", "docs", "redoc", "openapi.json", "assets"}
@@ -308,7 +308,7 @@ class Dashboard(StaticFiles):
                                 status_code=200 if self.PAGES.fullmatch(url) else 404)
 
 
-# serve neoconda-clone directly by default (STATIC_DIR env var can override); must stay below API routes
-_static = os.getenv("STATIC_DIR", os.path.join(manifest.ROOT, "neoconda-clone"))
+# serve sentinel-aegis directly by default (STATIC_DIR env var can override); must stay below API routes
+_static = os.getenv("STATIC_DIR", os.path.join(manifest.ROOT, "sentinel-aegis"))
 if os.path.isdir(_static):
     app.mount("/", Dashboard(directory=_static, html=True), name="dashboard")

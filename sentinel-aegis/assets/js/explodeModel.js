@@ -2,10 +2,10 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { GUI } from "three/addons/libs/lil-gui.module.min.js";
 
-function getNeocondaLoadRegistry() {
-  if (!window.__neocondaLoadRegistry) {
+function getSentinelAegisLoadRegistry() {
+  if (!window.__sentinelAegisLoadRegistry) {
     const listeners = new Set();
-    window.__neocondaLoadRegistry = {
+    window.__sentinelAegisLoadRegistry = {
       scripts: Object.create(null),
       models: Object.create(null),
       tasks: Object.create(null),
@@ -68,10 +68,10 @@ function getNeocondaLoadRegistry() {
     };
   }
 
-  return window.__neocondaLoadRegistry;
+  return window.__sentinelAegisLoadRegistry;
 }
 
-const loadRegistry = getNeocondaLoadRegistry();
+const loadRegistry = getSentinelAegisLoadRegistry();
 loadRegistry.markScriptReady("explodeModel-stagging");
 
 

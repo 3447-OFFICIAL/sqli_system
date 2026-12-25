@@ -9,7 +9,7 @@ import GUI from "https://cdn.jsdelivr.net/npm/lil-gui@0.19.1/dist/lil-gui.esm.js
 // IMMEDIATELY hide preloader on resize reload - before any rendering
 (function hidePreloaderImmediately() {
   try {
-    if (sessionStorage.getItem('__neoconda_resize_reload') === 'true') {
+    if (sessionStorage.getItem('__sentinelAegis_resize_reload') === 'true') {
       // Inject CSS to hide preloader before it renders
       const style = document.createElement('style');
       style.textContent = `
@@ -71,10 +71,10 @@ const HERO_MOBILE_SAFE_CAP_SHORT_HEIGHT_FACTOR = 0.78;
 const HERO_SUB_991_MODEL_SCALE_ADJUSTMENT = 1.05;
 const HERO_MODEL_ENTRANCE_START_SCALE_RATIO = 0.18;
 
-function getNeocondaLoadRegistry() {
-  if (!window.__neocondaLoadRegistry) {
+function getSentinelAegisLoadRegistry() {
+  if (!window.__sentinelAegisLoadRegistry) {
     const listeners = new Set();
-    window.__neocondaLoadRegistry = {
+    window.__sentinelAegisLoadRegistry = {
       scripts: Object.create(null),
       models: Object.create(null),
       tasks: Object.create(null),
@@ -139,14 +139,14 @@ function getNeocondaLoadRegistry() {
     };
   }
 
-  return window.__neocondaLoadRegistry;
+  return window.__sentinelAegisLoadRegistry;
 }
 
-const loadRegistry = getNeocondaLoadRegistry();
+const loadRegistry = getSentinelAegisLoadRegistry();
 loadRegistry.markScriptReady("heroScript-stagging");
 
 // Check if this is a resize reload - if so, skip preloader
-const RESIZE_FLAG_KEY = '__neoconda_resize_reload';
+const RESIZE_FLAG_KEY = '__sentinelAegis_resize_reload';
 let skipPreloaderOnResize = false;
 try {
   skipPreloaderOnResize = sessionStorage.getItem(RESIZE_FLAG_KEY) === 'true';
@@ -347,7 +347,7 @@ function initScene(canvasOrContainer) {
   const heroVideoSrc =
     "./assets/videos/Logo.mp4?v=s03";
   const terminalVideoSrc =
-    "./assets/videos/neoconda-terminal-2.mp4";
+    "./assets/videos/sentinel-terminal.mp4";
 
   const heroVideo = document.createElement("video");
   heroVideo.src = heroVideoSrc;
@@ -2029,10 +2029,10 @@ const HERO_MODEL_REVEAL_HANDOFF_LEAD_SECONDS = 1.15;
     );
   }
 
-  const hasNeocondaCopyIntegration = false; // Set to true if neoconda-script.copy-stagging.js uses loadRegistry
-  if (hasNeocondaCopyIntegration && hasScriptReference("neoconda-script.copy-stagging.js")) {
+  const hasSentinelAegisCopyIntegration = false; // Set to true if sentinel-aegis-script.copy-stagging.js uses loadRegistry
+  if (hasSentinelAegisCopyIntegration && hasScriptReference("sentinel-aegis-script.copy-stagging.js")) {
     REQUIRED_PROGRESS_TASKS.push({
-      key: "script:neoconda-script.copy-stagging",
+      key: "script:sentinel-aegis-script.copy-stagging",
       weight: 1,
     });
   }
@@ -2084,9 +2084,9 @@ const HERO_MODEL_REVEAL_HANDOFF_LEAD_SECONDS = 1.15;
       }
     });
 
-    if (!logoPreloader.__neocondaPreloaderGradientTween && gradients.length) {
+    if (!logoPreloader.__sentinelAegisPreloaderGradientTween && gradients.length) {
       const gradientState = { progress: 0 };
-      logoPreloader.__neocondaPreloaderGradientTween = gsap.to(gradientState, {
+      logoPreloader.__sentinelAegisPreloaderGradientTween = gsap.to(gradientState, {
         progress: 1,
         duration: 0.75,
         ease: "none",
@@ -2102,8 +2102,8 @@ const HERO_MODEL_REVEAL_HANDOFF_LEAD_SECONDS = 1.15;
           });
         },
       });
-    } else if (logoPreloader.__neocondaPreloaderGradientTween) {
-      logoPreloader.__neocondaPreloaderGradientTween.play();
+    } else if (logoPreloader.__sentinelAegisPreloaderGradientTween) {
+      logoPreloader.__sentinelAegisPreloaderGradientTween.play();
     }
   };
 
@@ -2432,7 +2432,7 @@ const HERO_MODEL_REVEAL_HANDOFF_LEAD_SECONDS = 1.15;
   loader.setMeshoptDecoder(MeshoptDecoder);
 
   loader.load(
-    "./assets/models/neoconda-hero-header.glb",
+    "./assets/models/sentinel-hero.glb",
     (gltf) => {
       model = gltf.scene;
 
@@ -2859,9 +2859,9 @@ const HERO_MODEL_REVEAL_HANDOFF_LEAD_SECONDS = 1.15;
 
   // Function to start ALL animations after preloader is gone
   function startAllAnimations() {
-    if (allAnimationsStarted || window.__neocondaHeroAllAnimationsStarted) return;
+    if (allAnimationsStarted || window.__sentinelAegisHeroAllAnimationsStarted) return;
     allAnimationsStarted = true;
-    window.__neocondaHeroAllAnimationsStarted = true;
+    window.__sentinelAegisHeroAllAnimationsStarted = true;
 
     // Restore scroll before starting animations
     document.body.style.overflow = "auto";
@@ -2871,7 +2871,7 @@ const HERO_MODEL_REVEAL_HANDOFF_LEAD_SECONDS = 1.15;
     const heroContent = document.querySelector("#hero-content");
     if (
       heroContent &&
-      heroContent.dataset.neocondaHeroEntrancePlayed !== "true"
+      heroContent.dataset.sentinelAegisHeroEntrancePlayed !== "true"
     ) {
       heroContent.style.opacity = "0";
     }
@@ -2893,8 +2893,8 @@ const HERO_MODEL_REVEAL_HANDOFF_LEAD_SECONDS = 1.15;
     const heroContent = document.querySelector("#hero-content");
     if (
       heroEntranceAnimationsStarted ||
-      window.__neocondaHeroEntranceAnimationsStarted ||
-      heroContent?.dataset.neocondaHeroEntrancePlayed === "true"
+      window.__sentinelAegisHeroEntranceAnimationsStarted ||
+      heroContent?.dataset.sentinelAegisHeroEntrancePlayed === "true"
     ) {
       return;
     }
@@ -2904,9 +2904,9 @@ const HERO_MODEL_REVEAL_HANDOFF_LEAD_SECONDS = 1.15;
       heroEntranceDelayCall = null;
     }
     heroEntranceAnimationsStarted = true;
-    window.__neocondaHeroEntranceAnimationsStarted = true;
+    window.__sentinelAegisHeroEntranceAnimationsStarted = true;
     if (heroContent) {
-      heroContent.dataset.neocondaHeroEntrancePlayed = "true";
+      heroContent.dataset.sentinelAegisHeroEntrancePlayed = "true";
     }
     runHeroEntranceAnimations();
   }
@@ -2933,7 +2933,7 @@ const HERO_MODEL_REVEAL_HANDOFF_LEAD_SECONDS = 1.15;
     const logoOutline = document.querySelector(".logo-outline");
     const heroContent = document.querySelector("#hero-content");
     const shouldAnimateHeroContent =
-      heroContent?.dataset.neocondaHeroContentAnimationComplete !== "true";
+      heroContent?.dataset.sentinelAegisHeroContentAnimationComplete !== "true";
 
     // Apply will-change for smoother animations
     const elementsToAnimate = [
@@ -3007,7 +3007,7 @@ const HERO_MODEL_REVEAL_HANDOFF_LEAD_SECONDS = 1.15;
           duration: 1.0,
           ease: "power2.out",
           onComplete: () => {
-            heroContent.dataset.neocondaHeroContentAnimationComplete = "true";
+            heroContent.dataset.sentinelAegisHeroContentAnimationComplete = "true";
           },
         },
         startTime,
@@ -3268,7 +3268,7 @@ const HERO_MODEL_REVEAL_HANDOFF_LEAD_SECONDS = 1.15;
       if (heroContentScroll) {
         const setHeroContentScrollOpacity = (progress) => {
           const entranceComplete =
-            heroContentScroll.dataset.neocondaHeroContentAnimationComplete ===
+            heroContentScroll.dataset.sentinelAegisHeroContentAnimationComplete ===
             "true";
 
           if (!entranceComplete && progress <= 0) return;
@@ -3303,7 +3303,7 @@ const HERO_MODEL_REVEAL_HANDOFF_LEAD_SECONDS = 1.15;
         onEnterBack: () => {
           const heroContentScroll = document.querySelector("#hero-content");
           if (
-            heroContentScroll?.dataset.neocondaHeroContentAnimationComplete ===
+            heroContentScroll?.dataset.sentinelAegisHeroContentAnimationComplete ===
             "true"
           ) {
             gsap.set(heroContentScroll, {
@@ -3316,7 +3316,7 @@ const HERO_MODEL_REVEAL_HANDOFF_LEAD_SECONDS = 1.15;
         onLeaveBack: () => {
           const heroContentScroll = document.querySelector("#hero-content");
           if (
-            heroContentScroll?.dataset.neocondaHeroContentAnimationComplete ===
+            heroContentScroll?.dataset.sentinelAegisHeroContentAnimationComplete ===
             "true"
           ) {
             gsap.set(heroContentScroll, {

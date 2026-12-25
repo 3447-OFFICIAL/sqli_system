@@ -1,7 +1,7 @@
-function getNeocondaLoadRegistry() {
-  if (!window.__neocondaLoadRegistry) {
+function getSentinelAegisLoadRegistry() {
+  if (!window.__sentinelAegisLoadRegistry) {
     const listeners = new Set();
-    window.__neocondaLoadRegistry = {
+    window.__sentinelAegisLoadRegistry = {
       scripts: Object.create(null),
       models: Object.create(null),
       tasks: Object.create(null),
@@ -68,11 +68,11 @@ function getNeocondaLoadRegistry() {
   }
 
 
-  return window.__neocondaLoadRegistry;
+  return window.__sentinelAegisLoadRegistry;
 }
 
 
-getNeocondaLoadRegistry().markScriptReady("neoconda-script.copy");
+getSentinelAegisLoadRegistry().markScriptReady("sentinel-aegis-script.copy");
 
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -1480,7 +1480,7 @@ const isIOSBrowser = isIOSDevice;
 const needsCanvasFallback = isSafari || isIOSBrowser;
 
 if (isSafari) {
-  console.log("[Neoconda grid] Safari/iOS environment detected", {
+  console.log("[SentinelAegis grid] Safari/iOS environment detected", {
     isSafari,
     isIOSBrowser,
     needsCanvasFallback,
@@ -1825,7 +1825,7 @@ function startUSCountdown(targetDateString) {
 
 
 function setupTimerRevealAnimation() {
-  if (window.__neocondaTimerRevealInitialized) return;
+  if (window.__sentinelAegisTimerRevealInitialized) return;
 
 
 
@@ -1850,7 +1850,7 @@ function setupTimerRevealAnimation() {
 
 
 
-  window.__neocondaTimerRevealInitialized = true;
+  window.__sentinelAegisTimerRevealInitialized = true;
 
 
 
@@ -2134,7 +2134,7 @@ document.addEventListener("DOMContentLoaded", () => {
 //   `;
 //   document.head.appendChild(style);
 //
-//   const storageKey = "neoconda-nav-link-gui-x";
+//   const storageKey = "sentinel-aegis-nav-link-gui-x";
 //   const savedOffsets = (() => {
 //     try {
 //       return JSON.parse(localStorage.getItem(storageKey) || "{}");
