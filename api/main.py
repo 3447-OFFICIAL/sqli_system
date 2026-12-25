@@ -281,12 +281,9 @@ def healthz():
 
 
 class Dashboard(StaticFiles):
-    """The built UI. Its routes live in the browser, so a page request for one must be given index.html."""
+    """The cloned Neoconda site served directly as the frontend."""
 
-    # keep in step with the routes in frontend-simple/src/main.jsx
-    PAGES = re.compile(r"/(product|demo|guides(/(quickstart|operating-modes|decision-log))?|benchmarks|status|login"
-                       r"|dashboard(/(check|system|decisions(/\d+)?))?)?")
-    # never answered with a page: the API, its docs and the build's files
+    PAGES = re.compile(r"/(api-docs|privacy-policy|terms-of-service)(\.html)?|/")
     NOT_PAGES = {"token", "predict", "logs", "endpoints", "healthz", "ws", "docs", "redoc", "openapi.json", "assets"}
 
     async def get_response(self, path, scope):
@@ -295,15 +292,18 @@ class Dashboard(StaticFiles):
         except StarletteHTTPException as error:
             url = scope["path"].rstrip("/") or "/"  # not `path`, which has backslashes on Windows
             parts = url.split("/")
+            if error.status_code == 404 and url in ("/api-docs", "/privacy-policy", "/terms-of-service"):
+                candidate = os.path.join(self.directory, url.lstrip("/") + ".html")
+                if os.path.isfile(candidate):
+                    return FileResponse(candidate, status_code=200)
             if (error.status_code != 404 or parts[1] in self.NOT_PAGES or "." in parts[-1]
                     or "text/html" not in Headers(scope=scope).get("accept", "")):
                 raise
-            # an unknown address still loads the app, for its own "not found" page, but says 404
             return FileResponse(os.path.join(self.directory, "index.html"),
                                 status_code=200 if self.PAGES.fullmatch(url) else 404)
 
 
-# the built dashboard, when there is one (the Docker image copies it here); must stay below the routes
-_static = os.getenv("STATIC_DIR", os.path.join(manifest.ROOT, "static"))
+# serve neoconda-clone directly by default (STATIC_DIR env var can override); must stay below API routes
+_static = os.getenv("STATIC_DIR", os.path.join(manifest.ROOT, "neoconda-clone"))
 if os.path.isdir(_static):
     app.mount("/", Dashboard(directory=_static, html=True), name="dashboard")

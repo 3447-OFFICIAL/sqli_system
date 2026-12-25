@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API Docs — Aegis Sentinel</title>
+<meta name="description" content="HTTP and WebSocket API of Aegis Sentinel: authentication, SQL injection checks, the decision log and health.">
+<link rel="shortcut icon" href="./assets/images/69d660acd07691d10eb7f25c_favicon.png">
+<style>
+@font-face { font-family: Machina; src: url(./assets/fonts/69d660abd07691d10eb7ed30_NeueMachina-Regular.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Mono; src: url(./assets/fonts/69d660abd07691d10eb7ed2e_JetBrainsMono-Variable.woff2) format("woff2"); font-display: swap; }
+body { margin: 0; background: #000; color: #eee; font: 16px/1.6 system-ui, sans-serif; }
+main, header { max-width: 820px; margin: 0 auto; padding: 24px 20px; }
+header { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-family: Mono, monospace; font-size: 13px; }
+h1, h2, h3 { font-family: Machina, sans-serif; font-weight: 400; line-height: 1.2; }
+h1 { font-size: 40px; }
+h2 { margin-top: 56px; border-top: 1px solid #222; padding-top: 24px; }
+h3 { font-family: Mono, monospace; font-size: 17px; margin-top: 36px; }
+a { color: #7ea0ff; }
+a:focus-visible, pre:focus-visible { outline: 2px solid #2d62ff; outline-offset: 2px; }
+code, pre { font-family: Mono, monospace; font-size: 13px; background: #111; border-radius: 4px; }
+code { padding: 1px 4px; overflow-wrap: anywhere; }
+pre { padding: 14px; overflow-x: auto; }
+pre code { padding: 0; overflow-wrap: normal; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-bottom: 1px solid #222; }
+</style>
+</head>
+<body>
+<header>
+  <a href="./index.html">&larr; AEGIS SENTINEL</a>
+  <a class="swagger" href="/docs">INTERACTIVE CONSOLE (SWAGGER) &rarr;</a>
+</header>
+<main>
+<h1>API reference</h1>
+<p>Base URL: <code>http://localhost:8000</code>. Every HTTP endpoint except <code>/token</code> and <code>/healthz</code>
+needs <code>Authorization: Bearer &lt;token&gt;</code>; the live feed takes the token as its first message. Errors are JSON:
+<code>{"detail": "..."}</code> (for <code>422</code>, <code>detail</code> is a list of field errors).</p>
+
+<div class="scroll"><table>
+<tr><th>Endpoint</th><th>Purpose</th></tr>
+<tr><td><a href="#token"><code>POST /token</code></a></td><td>Log in, get a token</td></tr>
+<tr><td><a href="#predict"><code>POST /predict</code></a></td><td>Check a statement for SQL injection</td></tr>
+<tr><td><a href="#logs"><code>GET /logs</code></a></td><td>Read the decision log</td></tr>
+<tr><td><a href="#review"><code>POST /logs/review</code></a></td><td>Mark a false positive</td></tr>
+<tr><td><a href="#endpoints"><code>GET /endpoints</code></a></td><td>Endpoint names the detector knows</td></tr>
+<tr><td><a href="#healthz"><code>GET /healthz</code></a></td><td>Health check</td></tr>
+<tr><td><a href="#ws"><code>WS /ws/alerts</code></a></td><td>Live feed of decisions</td></tr>
+</table></div>
+
+<h2 id="token">Authentication</h2>
+<h3>POST /token</h3>
+<p>Form-encoded, not JSON. The user is <code>AEGIS_ADMIN_USER</code> (default <code>admin</code>) with the password in
+<code>AEGIS_ADMIN_PASSWORD</code>; outside production, an unset password is generated and printed at startup.
+Tokens last 60 minutes (<code>ACCESS_TOKEN_EXPIRE_MINUTES</code>).</p>
+<pre tabindex="0"><code>curl -X POST http://localhost:8000/token \
+  -d "username=admin&amp;password=$AEGIS_ADMIN_PASSWORD"
+
+{"access_token": "eyJhbGciOi...", "token_type": "bearer"}</code></pre>
+<p><code>401</code> wrong credentials. <code>429</code> after 5 failed logins from one address within 60 seconds.</p>
+
+<h2 id="predict">Detection</h2>
+<h3>POST /predict</h3>
+<div class="scroll"><table>
+<tr><th>Field</th><th>Type</th><th>Notes</th></tr>
+<tr><td><code>query</code></td><td>string, required</td><td>At most 2048 characters (<code>MAX_PAYLOAD_SIZE</code>)</td></tr>
+<tr><td><code>source_ip</code></td><td>string</td><td>At most 64 characters; recorded only. Default <code>192.168.1.105</code></td></tr>
+<tr><td><code>endpoint</code></td><td>string</td><td>At most 256 characters. Use a name from <a href="#endpoints"><code>GET /endpoints</code></a>, such as <code>search</code>. Anything else, including the default <code>/login</code>, is scored as unknown</td></tr>
+</table></div>
+<pre tabindex="0"><code>curl -X POST http://localhost:8000/predict \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"query": "SELECT * FROM users WHERE id = 1 OR 1=1", "endpoint": "/login"}'</code></pre>
+<p>Response (rounded; scores vary by model version):</p>
+<pre tabindex="0"><code>{
+  "id": 1,
+  "prediction": 1,
+  "confidence": 0.99,
+  "risk_level": "High",
+  "individual_probabilities": {"SQL-BERT": 0.98, "LightGBM": 0.99, "IntentMismatch": 0.93},
+  "attack_type": "Boolean Blind",
+  "keywords": [],
+  "consensus_data": {"semantic": 98.3, "time": 0.1, "union": 0.1, "boolean": 97.4, "tautology": 0.2, "obf": 0.0},
+  "decided_by": "model",
+  "model_version": "f036983e293a",
+  "latency_ms": 1474.1
+}</code></pre>
+<p><code>prediction</code> is 1 for an attack. <code>confidence</code> is the confidence in that verdict, whichever it is.
+<code>individual_probabilities</code> run 0–1 and <code>consensus_data</code> runs 0–100.
+<code>risk_level</code> is <code>Low</code>, <code>Medium</code> or <code>High</code>. With <code>AEGIS_DETECTOR=ensemble</code>
+the score keys differ, and <code>decided_by</code> can be <code>rules</code>, with no model scores.</p>
+<p><code>413</code> query too long. <code>429</code> more than one request per second from one address
+(<code>RATE_LIMIT_SECONDS</code>). <code>503</code> no detector loaded.</p>
+<p><strong>The query is stored in the decision log exactly as sent, literals included.</strong> Do not send real secrets.</p>
+
+<h2 id="logs">Decision log</h2>
+<h3>GET /logs</h3>
+<p>Newest first. Query parameters, all optional: <code>limit</code> (default 100, kept within 1–500),
+<code>verdict</code> (<code>0</code> or <code>1</code>), <code>source</code> (<code>api</code> or <code>proxy</code>).
+Rows expire after <code>AEGIS_RETENTION_DAYS</code> (default 30).</p>
+<pre tabindex="0"><code>curl "http://localhost:8000/logs?limit=20&amp;verdict=1" -H "Authorization: Bearer $TOKEN"</code></pre>
+<p>Returns a list of rows with: <code>id</code>, <code>timestamp</code> (UTC), <code>source</code>, <code>query</code>,
+<code>verdict</code>, <code>prediction</code>, <code>blocked</code>, <code>decided_by</code>, <code>mode</code>,
+<code>probability</code>, <code>confidence</code>, <code>risk_level</code>, <code>attack_type</code>,
+<code>endpoint</code>, <code>source_ip</code>, <code>model_version</code>, <code>latency_ms</code>, <code>review</code>.</p>
+
+<h3 id="review">POST /logs/review</h3>
+<p>Query parameters, no body: <code>id</code> (required) and <code>mark</code> (<code>false_positive</code>; leave it out
+to clear). It only queues the row for a person and never changes what is allowed.</p>
+<pre tabindex="0"><code>curl -X POST "http://localhost:8000/logs/review?id=42&amp;mark=false_positive" -H "Authorization: Bearer $TOKEN"
+
+{"id": 42, "review": "false_positive"}</code></pre>
+<p><code>404</code> no such row. <code>422</code> unknown mark.</p>
+
+<h2 id="endpoints">Service</h2>
+<h3>GET /endpoints</h3>
+<p>List of endpoint names the detector has behaviour profiles for. Any other <code>endpoint</code> sent to
+<code>/predict</code> is scored as unknown. The ensemble detector returns <code>[]</code>.</p>
+
+<h3 id="healthz">GET /healthz</h3>
+<pre tabindex="0"><code>{"status": "ok", "detector": "semantiguard", "model_version": "..."}</code></pre>
+<p><code>503</code> when the decision log is unreachable or no detector is loaded.</p>
+
+<h2 id="ws">Live feed</h2>
+<h3>WS /ws/alerts</h3>
+<p>Send the token as the first text message, within 10 seconds. A missing or invalid token closes the socket with code
+<code>1008</code>. Each decision made after that arrives as one JSON message, in the same shape as a <code>/logs</code>
+row, whether the API or the proxy wrote it.</p>
+<pre tabindex="0"><code>const ws = new WebSocket("ws://localhost:8000/ws/alerts");
+ws.onopen = () =&gt; ws.send(token);
+ws.onmessage = (event) =&gt; console.log(JSON.parse(event.data));</code></pre>
+</main>
+<script>
+// The static server on 5173 (start_simple.bat) has no /docs; the API does.
+if (location.port === "5173") document.querySelector(".swagger").href = "http://" + location.hostname + ":8000/docs";
+</script>
+</body>
+</html>
