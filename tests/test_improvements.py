@@ -6,6 +6,7 @@ Run: python -m unittest tests.test_improvements
 import asyncio
 import os
 import tempfile
+import time
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -39,7 +40,9 @@ class SkeletonAllowListTests(unittest.TestCase):
     def test_a_constant_comparison_keeps_its_values(self):
         for learned, other in [("WHERE 1=0", "WHERE 1=1"), ("WHERE 'a'='b'", "WHERE 'a'='a'"),
                                ("WHERE id = 5 OR 0", "WHERE id = 5 OR 1"), ("WHERE (2) < (1)", "WHERE (1) < (2)"),
-                               ("WHERE 5 BETWEEN 1 AND 2", "WHERE 5 BETWEEN 1 AND 9")]:
+                               ("WHERE 5 BETWEEN 1 AND 2", "WHERE 5 BETWEEN 1 AND 9"),
+                               ("WHERE 1 IN (0)", "WHERE 1 IN (0, 1)"), ("WHERE 1 NOT IN (1)", "WHERE 1 NOT IN (1, 2)"),
+                               ("WHERE id = 5 OR 2-2", "WHERE id = 5 OR 2-1")]:
             al = skeleton.SkeletonAllowList().fit([f"SELECT * FROM users {learned}"])
             with self.subTest(other=other):
                 self.assertTrue(al.allow(f"SELECT * FROM users {learned}"))
@@ -48,6 +51,13 @@ class SkeletonAllowListTests(unittest.TestCase):
     def test_ordinary_values_still_vary(self):
         al = skeleton.SkeletonAllowList().fit(["SELECT a FROM t WHERE 1=1 AND id = 5 AND n BETWEEN 1 AND 2"])
         self.assertTrue(al.allow("SELECT a FROM t WHERE 1=1 AND id = 9 AND n BETWEEN 3 AND 40"))
+
+    def test_a_crafted_statement_cannot_stall_the_check(self):
+        for sql in ["SELECT a FROM t WHERE b = '" + "\\'" * 20000 + "'",
+                    'SELECT a FROM t WHERE b = 1 AND c = "' + '\\"' * 20000]:
+            start = time.perf_counter()
+            skeleton.query_shape(sql)
+            self.assertLess(time.perf_counter() - start, 1.0)
 
     def test_save_and_load_roundtrip(self):
         al = skeleton.SkeletonAllowList().fit(["SELECT a FROM t WHERE id = 1"], ["/items"])

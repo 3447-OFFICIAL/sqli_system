@@ -26,13 +26,15 @@ _HIGH_RISK = re.compile(
     re.I,
 )
 _COMMENTS = re.compile(r"/\*|--|#")
-# Conditions made only of constants (1=0, 'a'='b', OR 1): their values decide which rows come back.
-_LIT = r"""(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|\d+(?:\.\d+)?|true|false|null)"""
-_COMPARED = re.compile(rf"(?<![\w$.`]){_LIT}[\s)]*(?:(?:\bnot\s+)?\bbetween\b[\s(]*{_LIT}\s+and"
-                       rf"|<=>|<>|!=|<=|>=|=|<|>|(?:\bnot\s+)?\b(?:like|in)\b|\bis\b)[\s(]*{_LIT}(?![\w$`])")
-_RANGE = re.compile(rf"\bbetween\s+{_LIT}\s+and\s+{_LIT}")
-_ALONE = re.compile(rf"(?:\b(?:where|and|or|xor|having|on|not|when)\b|&&|\|\|)[\s(]*{_LIT}[\s)]*"
-                    r"(?=$|;|\b(?:and|or|xor|order|group|limit|having|union|then)\b|&&|\|\|)")
+# One pass over the raw text. A string takes everything up to its end, or to the end of the text, so no
+# input makes this backtrack.
+_TOKEN = re.compile(r"""'(?:[^'\\]++|\\.)*+'?|"(?:[^"\\]++|\\.)*+"?|`[^`]*+`?|[\w$]++(?:\.\d++)?|&&|\|\|"""
+                    r"""|<=>|<>|!=|<=|>=|[^\s\w$]""")
+_NUMERIC = re.compile(r"(?:0x[0-9a-f]+|\d+(?:\.\d+)?)$")
+_OPENS = {"where", "having", "on", "when", "and", "or", "xor", "&&", "||"}
+_CLOSES = {"order", "group", "limit", "union", "then", ";"}
+_CONSTANT_WORDS = {"not", "in", "like", "is", "between", "and", "null", "true", "false", "div", "mod", "regexp",
+                   "rlike", "binary"}
 
 
 def _strip_single_quoted(sql: str) -> str:
@@ -71,14 +73,37 @@ def is_safe_for_allowlist(query: str) -> bool:
     return True
 
 
+def _constant_conditions(sql: str) -> list:
+    """The conditions that name no column (1=0, 'a'='b', 2-1, 1 IN (0)): their values decide the result."""
+    found, term, between = [], None, False
+
+    def close():
+        words = [t for t in term or () if t[0].isalpha() or t[0] in "_$`"]
+        literal = any(t[0] in "'\"" or _NUMERIC.match(t) or t in ("true", "false", "null") for t in term or ())
+        if literal and all(t in _CONSTANT_WORDS for t in words):
+            found.append(" ".join(term))
+
+    for token in _TOKEN.findall(sql.lower()):
+        if token == "and" and between:  # the "and" of BETWEEN x AND y belongs to its condition
+            between = False
+        elif token in _OPENS or token in _CLOSES:
+            close()
+            term, between = ([] if token in _OPENS else None), False
+            continue
+        if term is not None:
+            between = between or token == "between"
+            term.append(token)
+    close()
+    return found
+
+
 def query_shape(sql: str) -> str:
     """Canonical query shape ignoring literal values and homogeneous IN-list lengths."""
     text = _strip_single_quoted(str(sql))
     text = _data_skeleton(text)
     shape = re.sub(r"(0|'')(?:\s*,\s*(?:0|''))+", r"\1", text).strip().lower()
-    # ponytail: a pattern, not an evaluator; constant arithmetic such as OR 2-1 is not recognised
-    raw = str(sql).lower()
-    constants = _COMPARED.findall(raw) + _ALONE.findall(_RANGE.sub("between ?", raw))
+    # ponytail: not an evaluator; a constant hidden in a function call such as IF(1=0, ...) is not recognised
+    constants = _constant_conditions(str(sql))
     return f"{shape} :: {' | '.join(constants)}" if constants else shape
 
 
