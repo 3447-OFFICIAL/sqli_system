@@ -269,7 +269,7 @@ python -m semantiguard.novelty
 python -m semantiguard.e2e               # see the file header for the MySQL and Redis containers
 python -m semantiguard.report
 python -m unittest discover -s tests -p "test_*.py"
-node --test frontend-simple/src/   # UI logic and published figures
+npm --prefix frontend-simple test  # UI logic and published figures
 ```
 
 Raw numbers: `results/*.json`.
