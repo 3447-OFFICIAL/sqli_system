@@ -3,7 +3,7 @@ xgboost
 tensorflow; python_version < '3.13'
 fastapi
 uvicorn
-python-jose[cryptography]
+PyJWT
 bcrypt
 sqlalchemy
 matplotlib

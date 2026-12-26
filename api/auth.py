@@ -7,7 +7,7 @@ from typing import Optional
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError, jwt
+import jwt
 import bcrypt
 
 logger = logging.getLogger("aegis.auth")
@@ -59,6 +59,10 @@ FAKE_USERS_DB = {
 }
 
 
+# checked for an unknown username, so that it takes as long as a wrong password
+_UNKNOWN_USER_HASH = _hash_password(secrets.token_urlsafe(16))
+
+
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode = data.copy()
     expire = datetime.now(timezone.utc) + (expires_delta or timedelta(minutes=15))
@@ -68,9 +72,13 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
 
 def authenticate_user(username: str, password: str):
     user = FAKE_USERS_DB.get(username)
-    if user and _verify_password(password, user["password_hash"]):
-        return user
-    return False
+    matches = _verify_password(password, user["password_hash"] if user else _UNKNOWN_USER_HASH)
+    return user if user and matches else False
+
+
+def token_expiry(token: str) -> float:
+    """When an already verified token stops being valid (epoch seconds)."""
+    return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])["exp"]
 
 
 def verify_token(token: Optional[str]) -> Optional[dict]:
@@ -82,7 +90,7 @@ def verify_token(token: Optional[str]) -> Optional[dict]:
         username: Optional[str] = payload.get("sub")
         if username is None:
             return None
-    except JWTError:
+    except jwt.PyJWTError:
         return None
     return FAKE_USERS_DB.get(username)
 

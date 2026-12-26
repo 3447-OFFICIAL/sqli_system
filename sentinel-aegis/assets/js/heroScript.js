@@ -3,8 +3,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { EXRLoader } from "three/addons/loaders/EXRLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import gsap from "gsap";
-import { ScrollTrigger } from "https://unpkg.com/gsap@3.12.5/ScrollTrigger.js";
-import GUI from "https://cdn.jsdelivr.net/npm/lil-gui@0.19.1/dist/lil-gui.esm.js";
+import { ScrollTrigger } from "../vendor/unpkg.com/gsap@3.12.5/ScrollTrigger.js";
+import GUI from "../vendor/cdn.jsdelivr.net/npm/lil-gui@0.19.1/dist/lil-gui.esm.js";
 
 // IMMEDIATELY hide preloader on resize reload - before any rendering
 (function hidePreloaderImmediately() {

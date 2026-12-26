@@ -29,7 +29,7 @@ export const Notice = ({ tone = 'warn', title, children, action, role = 'status'
 
 export const Brand = ({ to = '/' }) => (
   <Link to={to} className="flex items-center gap-2.5 text-base font-bold tracking-tight">
-    <img src="/favicon.svg" alt="" width="28" height="28" />
+    <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width="28" height="28" />
     Aegis Sentinel
   </Link>
 );

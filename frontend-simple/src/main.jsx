@@ -22,10 +22,9 @@ import Detail from './dashboard/Detail';
 import Check from './dashboard/Check';
 import System from './dashboard/System';
 
-// Dashboard.PAGES in api/main.py lists these paths so that a refresh works in production.
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
       <AuthProvider>
         <Routes>
           <Route element={<PublicShell />}>
