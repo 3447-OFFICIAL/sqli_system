@@ -423,7 +423,19 @@ const DESKTOP_LABEL_VISIBLE_PROGRESS = 0.88;
   let END_ROTATION = { x: 0.25, y: -0.7, z: 0 };
 
 
-if (container) {
+// null where WebGL is off or unavailable: the section then shows without the 3D model
+function createRenderer() {
+  try {
+    return new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  } catch (error) {
+    console.warn("WebGL is unavailable; the 3D model is skipped.", error);
+    return null;
+  }
+}
+
+const renderer = container ? createRenderer() : null;
+
+if (renderer) {
   const scene = new THREE.Scene();
 
 
@@ -460,7 +472,6 @@ if (container) {
   camera.position.set(0, 0, 5);
 
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setSize(frozenDims.width, frozenDims.height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.domElement.style.display = "block";

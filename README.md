@@ -74,8 +74,9 @@ A public site, a demo and an operator console, built from `frontend-simple/`.
 | `/dashboard/decisions`, `/dashboard/decisions/:id` | Live decision list and detail (sign-in) |
 
 A "false positive" mark queues a decision for a person and never changes what is allowed. The proxy and the API must
-use the same `DATABASE_URL` for proxy rows to appear. The API serves the built UI and answers each browser route with
-it (`Dashboard` in `api/main.py`; add a new route there as well as in `src/main.jsx`).
+use the same `DATABASE_URL` for proxy rows to appear. After `npm run build` (the Docker image does it), the API
+serves this UI under `/app/`, so the routes above become `/app/dashboard` and so on. `/` on the API stays the
+`sentinel-aegis` site. The dev server serves the UI at its root.
 
 Five failed sign-ins from one address pause sign-in from that address for a minute. Behind a reverse proxy, set
 `FORWARDED_ALLOW_IPS` to the proxy's address as the API sees it (uvicorn reads it) and have the proxy send
@@ -96,7 +97,7 @@ The fastest way to launch the entire tactical stack is via the bootstrapper:
 
 ### 🛠️ Manual Installation
 
-#### 1. Backend Infrastructure (Python 3.10+)
+#### 1. Backend Infrastructure (Python 3.11+)
 ```bash
 # Initialize Virtual Environment
 python -m venv venv
@@ -120,7 +121,7 @@ npm run dev            # npm run lint, npm test and npm run build check it
 
 | Component | URL |
 | :--- | :--- |
-| **Dashboard** | `http://localhost:5173` |
+| **Dashboard** | `http://localhost:5173` (dev server) or `http://localhost:8000/app/` (built) |
 | **API Documentation** | `http://localhost:8000/docs` |
 | **WebSocket Stream** | `ws://localhost:8000/ws/alerts` (send the JWT as the first message) |
 
@@ -130,7 +131,7 @@ In development, ephemeral values are generated with warnings (an unset password 
 
 | Variable | Default (dev) | Purpose |
 | :--- | :--- | :--- |
-| `AEGIS_ENV` | `development` | Set to `production` to enforce required secrets |
+| `AEGIS_ENV` | `development` | Set to `production` to enforce required secrets and turn off `/docs` and `/redoc` |
 | `SECRET_KEY` | ephemeral random | JWT signing secret |
 | `AEGIS_ADMIN_USER` | `admin` | Operator username |
 | `AEGIS_ADMIN_PASSWORD` | random, printed at start | Operator password (hashed with bcrypt at startup) |
@@ -268,7 +269,7 @@ python -m semantiguard.novelty
 python -m semantiguard.e2e               # see the file header for the MySQL and Redis containers
 python -m semantiguard.report
 python -m unittest discover -s tests -p "test_*.py"
-node --test frontend-simple/src/   # UI logic and published figures
+npm --prefix frontend-simple test  # UI logic and published figures
 ```
 
 Raw numbers: `results/*.json`.

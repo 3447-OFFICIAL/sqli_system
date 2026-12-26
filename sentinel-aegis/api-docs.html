@@ -30,7 +30,7 @@ th, td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-
 <body>
 <header>
   <a href="./index.html">&larr; AEGIS SENTINEL</a>
-  <a class="swagger" href="/docs">INTERACTIVE CONSOLE (SWAGGER) &rarr;</a>
+  <a class="swagger" href="/docs">INTERACTIVE CONSOLE (SWAGGER, DEVELOPMENT ONLY) &rarr;</a>
 </header>
 <main>
 <h1>API reference</h1>
@@ -65,7 +65,7 @@ Tokens last 60 minutes (<code>ACCESS_TOKEN_EXPIRE_MINUTES</code>).</p>
 <div class="scroll"><table>
 <tr><th>Field</th><th>Type</th><th>Notes</th></tr>
 <tr><td><code>query</code></td><td>string, required</td><td>At most 2048 characters (<code>MAX_PAYLOAD_SIZE</code>)</td></tr>
-<tr><td><code>source_ip</code></td><td>string</td><td>At most 64 characters; recorded only. Default <code>192.168.1.105</code></td></tr>
+<tr><td><code>source_ip</code></td><td>string</td><td>At most 64 characters; recorded only. Default: the caller’s address</td></tr>
 <tr><td><code>endpoint</code></td><td>string</td><td>At most 256 characters. Use a name from <a href="#endpoints"><code>GET /endpoints</code></a>, such as <code>search</code>. Anything else, including the default <code>/login</code>, is scored as unknown</td></tr>
 </table></div>
 <pre tabindex="0"><code>curl -X POST http://localhost:8000/predict \

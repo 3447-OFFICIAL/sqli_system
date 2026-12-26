@@ -1,6 +1,5 @@
 import os
 import requests
-import json
 import time
 
 API_URL = "http://localhost:8000"
