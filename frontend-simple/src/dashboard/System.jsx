@@ -53,7 +53,7 @@ export default function System() {
             <li><Link to="/guides/quickstart" className="link">Set up the model, shared database and proxy</Link></li>
             <li><Link to="/guides/decision-log" className="link">Why a decision may be missing from the log</Link></li>
             <li><Link to="/guides/operating-modes" className="link">Refusal reasons and proxy options</Link></li>
-            <li><a href={`${API_BASE}/docs`} className="link">API reference</a></li>
+            <li><a href={`${API_BASE}/api-docs`} className="link">API reference</a></li>
           </ul>
         ))}
       </div>

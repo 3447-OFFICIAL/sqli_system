@@ -2,6 +2,7 @@ import asyncio
 import datetime
 import json
 import logging
+import mimetypes
 import os
 import re
 import threading
@@ -20,8 +21,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from model.validation import StructuralIntegrityCheck
 from semantiguard import events, manifest
 
-from .auth import (ACCESS_TOKEN_EXPIRE_MINUTES, authenticate_user, create_access_token, get_current_user,
-                   timedelta, verify_token)
+from .auth import (_IS_PRODUCTION, ACCESS_TOKEN_EXPIRE_MINUTES,authenticate_user, create_access_token, get_current_user,
+                   timedelta, token_expiry, verify_token)
 from .database import DATABASE_URL
 
 log = logging.getLogger("aegis.api")
@@ -33,12 +34,33 @@ MAX_RATE_LIMIT_ENTRIES = 4096
 MAX_PAYLOAD_SIZE = int(os.getenv("MAX_PAYLOAD_SIZE", "2048"))
 RETENTION_DAYS = int(os.getenv("AEGIS_RETENTION_DAYS", "30"))
 
-app = FastAPI(title="Semantic-Aware SQL Injection Detection API")
+# FastAPI's /docs and /redoc load their scripts from a CDN, on the console's origin: not in production
+API_DOCS = not _IS_PRODUCTION
+app = FastAPI(title="Semantic-Aware SQL Injection Detection API",
+              docs_url="/docs" if API_DOCS else None, redoc_url="/redoc" if API_DOCS else None)
 
 _default_origins = "http://localhost:5173,http://127.0.0.1:5173"
 ALLOWED_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", _default_origins).split(",") if o.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_credentials=True,
                    allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
+
+SECURITY_HEADERS = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+                    "Referrer-Policy": "strict-origin-when-cross-origin"}
+# the site shares an origin with the console and its sign-in token: run no script from anywhere else
+mimetypes.add_type("text/javascript", ".mjs")  # some Windows registries call it text/plain
+SCRIPT_POLICY = ("script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; "
+                 "object-src 'none'; base-uri 'self'")
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if not (API_DOCS and request.url.path.startswith(("/docs", "/redoc"))):  # those two need their CDN
+        response.headers.setdefault("Content-Security-Policy", SCRIPT_POLICY)
+    return response
+
 
 predictor = None
 store: Optional[events.Store] = None
@@ -143,18 +165,25 @@ async def websocket_endpoint(websocket: WebSocket):
         await websocket.close(code=1008)
         return
     manager.connect(websocket)
-    try:
+
+    async def read_until_gone():
         while True:
             await websocket.receive_text()
+
+    try:  # the feed ends with the token that opened it
+        await asyncio.wait_for(read_until_gone(), max(token_expiry(token) - time.time(), 0))
     except WebSocketDisconnect:
         pass
+    except asyncio.TimeoutError:
+        manager.disconnect(websocket)
+        await websocket.close(code=1008)
     finally:
         manager.disconnect(websocket)
 
 
 class QueryRequest(BaseModel):
     query: str
-    source_ip: str = Field("192.168.1.105", max_length=64)
+    source_ip: Optional[str] = Field(None, max_length=64)  # default: the caller's own address
     endpoint: str = Field("/login", max_length=256)
 
 
@@ -242,7 +271,7 @@ def predict(req: QueryRequest, request: Request, current_user: dict = Depends(ge
         source="api", query=req.query, verdict=attack, blocked=bool(attack), decided_by=decided_by, mode="block",
         probability=result["confidence"] if attack else 1 - result["confidence"], confidence=result["confidence"],
         risk_level=result["risk_level"], attack_type=result.get("attack_type", "Normal"), endpoint=req.endpoint,
-        source_ip=req.source_ip, model_version=predictor.version, latency_ms=latency)])
+        source_ip=req.source_ip or client_key, model_version=predictor.version, latency_ms=latency)])
     return {**result, "id": row_id, "decided_by": decided_by, "model_version": predictor.version,
             "latency_ms": latency}
 
@@ -307,6 +336,25 @@ class Dashboard(StaticFiles):
             return FileResponse(os.path.join(self.directory, "index.html"),
                                 status_code=200 if self.PAGES.fullmatch(url) else 404)
 
+
+class Console(StaticFiles):
+    """The built operator console (frontend-simple). It routes in the browser, so each of its pages is index.html."""
+
+    async def get_response(self, path, scope):
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as error:
+            name = scope["path"].rsplit("/", 1)[-1]  # a missing file stays a 404, never a page
+            if error.status_code != 404 or "." in name or "text/html" not in Headers(scope=scope).get("accept", ""):
+                raise
+            return FileResponse(os.path.join(self.directory, "index.html"))
+
+
+# the console lives under /app/ (the `base` in vite.config.js), beside the site; must stay above the "/" mount
+_console = os.getenv("DASHBOARD_DIR", os.path.join(manifest.ROOT, "frontend-simple", "dist"))
+if os.path.isfile(os.path.join(_console, "index.html")):
+    app.add_api_route("/app", lambda: RedirectResponse("/app/"), include_in_schema=False)
+    app.mount("/app", Console(directory=_console, html=True), name="console")
 
 # serve sentinel-aegis directly by default (STATIC_DIR env var can override); must stay below API routes
 _static = os.getenv("STATIC_DIR", os.path.join(manifest.ROOT, "sentinel-aegis"))

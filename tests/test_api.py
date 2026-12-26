@@ -1,14 +1,16 @@
 """The API's routes, called directly (no HTTP client needed). Run: python -m unittest tests.test_api"""
 import asyncio
+import datetime
 import os
 import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import jwt
 from fastapi import HTTPException
 
-from api import main
+from api import auth, main
 from semantiguard import events, manifest
 
 
@@ -42,6 +44,10 @@ class Routes(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual((rows[0]["source"], rows[0]["prediction"], rows[0]["endpoint"]), ("api", 1, "lookup"))
 
+    def test_the_log_records_the_caller_when_no_source_address_is_given(self):
+        self.ask()
+        self.assertEqual(main.store.latest()[0]["source_ip"], "1.2.3.4")
+
     def test_review_marks_a_row_and_rejects_unknown_rows(self):
         row = self.ask()["id"]
         main.review_decision(id=row, mark="false_positive", current_user={})
@@ -72,6 +78,70 @@ class Manifest(unittest.TestCase):
                 handle.write("b")
             with self.assertRaises(ValueError):
                 manifest.verify(folder)
+
+
+class Tokens(unittest.TestCase):
+    name = next(iter(auth.FAKE_USERS_DB))
+
+    def test_only_an_unexpired_token_signed_with_our_key_is_accepted(self):
+        good = auth.create_access_token({"sub": self.name})
+        self.assertIsNotNone(auth.verify_token(good))
+        header, body, signature = good.split(".")
+        bad = {
+            "expired": auth.create_access_token({"sub": self.name}, datetime.timedelta(seconds=-1)),
+            "tampered": f"{header}.{body}.{signature[::-1]}",
+            "other key": jwt.encode({"sub": self.name}, "x" * 32, algorithm="HS256"),
+            "unsigned": jwt.encode({"sub": self.name}, None, algorithm="none"),
+            "garbage": "not.a.token",
+        }
+        for what, token in bad.items():
+            with self.subTest(what):
+                self.assertIsNone(auth.verify_token(token))
+
+    def test_an_unknown_user_costs_a_password_check_too(self):
+        with patch.object(auth, "_verify_password", return_value=True) as check:
+            self.assertFalse(auth.authenticate_user("nobody", "guess"))
+        check.assert_called_once()
+
+    def test_the_live_feed_closes_when_its_token_expires(self):
+        token = auth.create_access_token({"sub": self.name}, datetime.timedelta(seconds=2))
+        closed = []
+
+        class Socket:
+            sent = False
+
+            async def accept(self):
+                pass
+
+            async def receive_text(self):
+                if not self.sent:
+                    self.sent = True
+                    return token
+                await asyncio.sleep(60)
+
+            async def close(self, code):
+                closed.append(code)
+
+        asyncio.run(asyncio.wait_for(main.websocket_endpoint(Socket()), 5))
+        self.assertEqual(closed, [1008])
+        self.assertEqual(main.manager.active_connections, [])
+
+
+class Headers(unittest.TestCase):
+    def test_every_response_carries_the_security_headers(self):
+        async def call_next(request):
+            return SimpleNamespace(headers={})
+
+        def headers(path):
+            request = SimpleNamespace(url=SimpleNamespace(path=path))
+            return asyncio.run(main.security_headers(request, call_next)).headers
+
+        self.assertEqual(headers("/"), {**main.SECURITY_HEADERS, "Content-Security-Policy": main.SCRIPT_POLICY})
+        self.assertEqual(headers("/docs"), main.SECURITY_HEADERS)
+        with patch.object(main, "API_DOCS", False):  # production: no exception left
+            self.assertIn("Content-Security-Policy", headers("/docs"))
+        directives = dict(part.split(None, 1) for part in main.SCRIPT_POLICY.split("; "))
+        self.assertEqual(directives["script-src"], "'self' 'unsafe-inline' 'wasm-unsafe-eval'")
 
 
 if __name__ == "__main__":

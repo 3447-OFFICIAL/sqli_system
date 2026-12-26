@@ -1,8 +1,8 @@
 # Stage 1: Build Frontend
-FROM node:20-slim AS frontend-builder
+FROM node:24-slim AS frontend-builder
 WORKDIR /app/frontend
 COPY frontend-simple/package*.json ./
-RUN npm install
+RUN npm ci
 COPY frontend-simple/ .
 RUN npm run build
 
@@ -36,6 +36,7 @@ EXPOSE 8000
 ENV PYTHONPATH=/app
 # The SQL-SemantiGuard model is not in the image: mount it here (see docker-compose.yml).
 ENV AEGIS_MODEL_DIR=/app/models
+ENV DASHBOARD_DIR=/app/static
 
 # Start command
 CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]

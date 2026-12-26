@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.exceptions import HTTPException
 
-from api.main import Dashboard, app
+from api.main import Console, Dashboard, app
 from semantiguard import manifest
 
 HTML = "text/html,application/xhtml+xml,*/*;q=0.8"
@@ -29,6 +29,7 @@ class Pages(unittest.TestCase):
         def predict():
             return {}
 
+        cls.app.mount("/app", Console(directory=cls.folder.name, html=True))
         cls.app.mount("/", Dashboard(directory=cls.folder.name, html=True))
 
     @classmethod
@@ -79,6 +80,13 @@ class Pages(unittest.TestCase):
             self.assertEqual(status, 404, path)
             self.assertNotEqual(kind, "text/html", path)
         self.assertEqual(self.get("/nope", accept="application/json")[0], 404)
+
+    def test_every_console_page_survives_a_refresh_but_missing_files_do_not_become_pages(self):
+        for path in ("/app/", "/app/login", "/app/dashboard/decisions/42"):
+            self.assertEqual(self.get(path), (200, "text/html"), path)
+        self.assertEqual(self.get("/app/assets/a.js", accept="*/*")[0], 200)
+        self.assertEqual(self.get("/app/assets/gone.js")[0], 404)
+        self.assertEqual(self.get("/app/login", accept="application/json")[0], 404)
 
     def test_real_files_are_served(self):
         self.assertEqual(self.get("/assets/a.js", accept="*/*")[0], 200)

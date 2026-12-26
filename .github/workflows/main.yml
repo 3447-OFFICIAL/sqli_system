@@ -27,6 +27,24 @@ jobs:
     - name: Run unit tests
       run: python -m unittest tests/test_*.py
 
+  ui:
+    name: Web UI (lint, test, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend-simple
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "24"
+        cache: npm
+        cache-dependency-path: frontend-simple/package-lock.json
+    - run: npm ci
+    - run: npm run lint
+    - run: npm test
+    - run: npm run build
+
   smoke:
     name: API smoke test (Docker Compose)
     needs: unit
@@ -52,13 +70,13 @@ jobs:
 
   deploy:
     name: Deploy to Production
-    needs: [ unit, smoke ]
+    needs: [ unit, ui, smoke ]
     # only when started by hand from the Actions tab on main; a push never deploys
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
     - name: Execute Remote SSH Deployment
-      uses: appleboy/ssh-action@v0.1.10
+      uses: appleboy/ssh-action@334f9259f2f8eb3376d33fa4c684fff373f2c2a6 # v0.1.10; it receives the SSH key
       with:
         host: ${{ secrets.PROD_HOST_IP }}
         username: ${{ secrets.PROD_USERNAME }}

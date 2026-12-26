@@ -43,12 +43,17 @@ def redact(sql: str) -> str:
     return LITERAL.sub(hide, sql)
 
 
+def utcnow():
+    """Naive UTC, which is what the decisions table has always held."""
+    return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+
+
 class Decision(Base):
     __tablename__ = "decisions"
     __table_args__ = {"sqlite_autoincrement": True}  # a purged id must not come back: readers keep their place by it
 
     id = Column(Integer, primary_key=True)
-    timestamp = Column(DateTime, default=datetime.datetime.utcnow, index=True)
+    timestamp = Column(DateTime, default=utcnow, index=True)
     source = Column(String, default="api")  # api | proxy
     query = Column(String)
     verdict = Column(Integer, default=0)  # 1 = judged an attack
@@ -105,7 +110,7 @@ class Store:
             return db.execute(update(Decision).where(Decision.id == row_id).values(review=mark)).rowcount
 
     def purge(self):
-        cutoff = datetime.datetime.utcnow() - datetime.timedelta(days=self.retention)
+        cutoff = utcnow() - datetime.timedelta(days=self.retention)
         with self.engine.begin() as db:
             db.execute(delete(Decision).where(Decision.timestamp < cutoff))
 
@@ -127,7 +132,7 @@ class DecisionLog:
             row["query"] = redact(row.get("query", ""))
         row["query"] = row.get("query", "")[:4000]
         row.setdefault("source", "proxy")
-        row.setdefault("timestamp", datetime.datetime.utcnow())
+        row.setdefault("timestamp", utcnow())
         try:
             self.queue.put_nowait(row)
         except queue.Full:

@@ -420,7 +420,6 @@ def score():
     from .detector import Detector
     from .evaluate import MODEL_DIR, metrics, signature_scores
     from .data import skeleton
-    from .normalize import normalize
     from .novelty import SIMILAR
 
     frame = pd.read_csv(os.path.join(OUT, "live_capture.csv"))
