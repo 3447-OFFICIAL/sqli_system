@@ -9,7 +9,7 @@ import threading
 import time
 from typing import Dict, List, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
@@ -304,7 +304,7 @@ def get_logs(limit: int = 100, verdict: Optional[int] = None, source: Optional[s
 
 
 @app.get("/decision")
-def get_decision(id: int, current_user: dict = Depends(get_current_user)):
+def get_decision(id: int = Query(..., ge=0, le=2**63 - 1), current_user: dict = Depends(get_current_user)):
     row = store.get(id)
     if row is None:
         raise HTTPException(status_code=404, detail="No such decision")

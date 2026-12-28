@@ -79,6 +79,8 @@ class Http(unittest.TestCase):
         out = self.client.get(f"/decision?id={row}", headers=self.headers)
         self.assertEqual((out.status_code, out.json()["query"]), (200, "select 41"))
         self.assertEqual(self.client.get("/decision?id=999", headers=self.headers).status_code, 404)
+        too_big = self.client.get("/decision?id=99999999999999999999", headers=self.headers)
+        self.assertEqual(too_big.status_code, 422)
         self.assertEqual(self.client.get(f"/decision?id={row}").status_code, 401)
 
 
