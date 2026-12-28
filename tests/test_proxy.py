@@ -1,6 +1,9 @@
 """Run: python -m unittest tests.test_proxy (no MySQL or model needed)."""
 import asyncio
+import contextlib
+import io
 import struct
+import time
 import unittest
 
 from semantiguard import proxy
@@ -85,6 +88,25 @@ class ProxyRules(unittest.TestCase):
 
         guard = proxy.Guard(Broken(), allowlist=Nothing(), strict=True)
         self.assertEqual(asyncio.run(guard.blocks("BEGIN")), (True, "unknown shape"))
+
+    def test_a_charset_the_proxy_cannot_read_is_not_waved_through(self):
+        guard = proxy.Guard(Broken())
+        for charset in ("gbk", "big5", "sjis", "cp932"):
+            with self.subTest(charset):
+                self.assertTrue(asyncio.run(guard.blocks(f"SET NAMES {charset}"))[0])
+
+    def test_long_whitespace_is_rejected_quickly(self):
+        start = time.perf_counter()
+        for text in ("begin" + " " * 60000 + "x", "select @@version" + " " * 60000 + "x"):
+            self.assertIsNone(proxy.session_statement(text))
+            self.assertIsNone(proxy.SESSION_STATEMENT.fullmatch(text))
+        self.assertLess(time.perf_counter() - start, 0.5)
+
+    def test_strict_needs_block_mode_to_mean_anything(self):
+        parser = proxy.build_parser()
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            proxy.check(parser, parser.parse_args(["--strict", "--allowlist", "a.json"]))
+        proxy.check(parser, parser.parse_args(["--strict", "--allowlist", "a.json", "--mode", "block"]))
 
 
 if __name__ == "__main__":

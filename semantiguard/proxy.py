@@ -183,9 +183,15 @@ def rules_verdict(query):
 
 
 # Statements drivers send on their own, which the models flag. Matched whole, so nothing can be appended to one.
+# Only character sets this proxy reads the way MySQL does: under gbk or sjis a quote can hide inside a character.
 SESSION_STATEMENT = re.compile(
-    r"""\s*(?:begin|start\s+transaction|commit|rollback|set\s+names\s+(['"]?)\w+\1(?:\s+collate\s+\w+)?
-    |select\s+@@version(?:_comment)?(?:\s+limit\s+1)?)\s*;?\s*""", re.IGNORECASE | re.ASCII | re.VERBOSE)
+    r"""\s*(?:begin|start\s+transaction|commit|rollback
+    |set\s+names\s+(['"]?)(?:utf8mb4|utf8mb3|utf8|ascii)\1(?:\s+collate\s+(?:utf8|ascii)\w*)?
+    |select\s+@@version(?:_comment)?(?:\s+limit\s+1)?)\s*(?:;\s*)?""", re.IGNORECASE | re.ASCII | re.VERBOSE)
+
+
+def session_statement(query):
+    return SESSION_STATEMENT.fullmatch(query) if len(query) <= 200 else None
 
 
 class Guard:
@@ -309,7 +315,7 @@ class Guard:
                 return False, "allowlist", None
         if self.strict:
             return True, "unknown shape", None
-        if SESSION_STATEMENT.fullmatch(read_tag(text)[1]):
+        if session_statement(read_tag(text)[1]):
             return False, "session statement", None
         key = None
         if self.verdicts is not None and not read_tag(text)[0]:  # a tag changes the context the model sees
@@ -562,6 +568,14 @@ def build_parser():
     return parser
 
 
+def check(parser, args):
+    if args.strict and args.mode != "block":
+        parser.error("--strict refuses nothing in observe mode: add --mode block")
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    asyncio.run(main(build_parser().parse_args()))
+    parser = build_parser()
+    args = parser.parse_args()
+    check(parser, args)
+    asyncio.run(main(args))

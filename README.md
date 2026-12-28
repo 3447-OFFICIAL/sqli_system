@@ -46,7 +46,7 @@ python -m semantiguard.proxy --listen 127.0.0.1:3307 --server 127.0.0.1:3306 --m
 
 Point the application at port 3307. Start in `observe` mode (everything is forwarded, and what would have been
 refused is recorded), review the dashboard, then switch to `--mode block`. Without `--mode` the proxy observes:
-nothing is refused, `--strict` included. `BEGIN`, `COMMIT`, `ROLLBACK`, `SET NAMES` and the version query are
+nothing is refused, so `--strict` also needs `--mode block`. `BEGIN`, `COMMIT`, `ROLLBACK`, `SET NAMES utf8mb4` (or utf8, ascii) and the version query are
 passed without the model (not in `--strict`).
 
 | Behaviour | Default | Option |
