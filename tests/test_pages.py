@@ -148,6 +148,18 @@ class PublishedSite(unittest.TestCase):
                 for call in re.findall(r"new SplitText\([^;]*;", page):
                     self.assertIn("aria: 'none'", call.replace('"', "'"))
 
+    def test_both_3d_scenes_build_the_inspection_stack_instead_of_loading_a_device(self):
+        def read(name):
+            with open(os.path.join(SITE, "assets", "js", name), encoding="utf-8", errors="replace") as handle:
+                return handle.read()
+
+        for name in ("explodeModel.js", "heroScript.js"):
+            script = read(name)
+            self.assertIn("buildInspectionStack(", script, name)
+            self.assertNotRegex(script, r"\.glb|sentinel-terminal", name)
+        for layer in ("console", "modes", "proxy", "model", "allowlist", "log"):
+            self.assertIn(f'layer("{layer}"', read("inspectionStack.js"))
+
     def test_the_home_page_describes_software_with_the_measured_figures(self):
         page = dict(self.pages())["index.html"]
         with open(os.path.join(SITE, "assets", "js", "explodeModel.js"), encoding="utf-8") as handle:

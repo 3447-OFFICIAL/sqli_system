@@ -1,7 +1,6 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { buildInspectionStack } from "./inspectionStack.js";
 import { EXRLoader } from "three/addons/loaders/EXRLoader.js";
-import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import gsap from "gsap";
 import { ScrollTrigger } from "../vendor/unpkg.com/gsap@3.12.5/ScrollTrigger.js";
 import GUI from "../vendor/cdn.jsdelivr.net/npm/lil-gui@0.19.1/dist/lil-gui.esm.js";
@@ -347,7 +346,7 @@ function initScene(canvasOrContainer) {
   const heroVideoSrc =
     "./assets/videos/Logo.mp4?v=s03";
   const terminalVideoSrc =
-    "./assets/videos/sentinel-terminal.mp4";
+    "./assets/videos/Logo.mp4?v=s03";
 
   const heroVideo = document.createElement("video");
   heroVideo.src = heroVideoSrc;
@@ -504,7 +503,7 @@ function initScene(canvasOrContainer) {
       manualProgress: 0,
     },
     video: {
-      targetNode: "Body-30_-_Part_2",
+      targetNode: "screen",
       playing: false,
       emissiveIntensity: 1.0,
       heroOpacity: 1.0,
@@ -1012,7 +1011,7 @@ function initScene(canvasOrContainer) {
         const isVideoMesh =
           child.material.map === heroVideoTexture ||
           child.material.map === terminalVideoTexture;
-        if (!isVideoMesh) {
+        if (!isVideoMesh && !child.userData.keepFinish) {
           child.material.metalness = settings.material.metalness;
           child.material.roughness = settings.material.roughness;
           child.material.envMapIntensity = settings.material.envMapIntensity;
@@ -2428,13 +2427,8 @@ const HERO_MODEL_REVEAL_HANDOFF_LEAD_SECONDS = 1.15;
     }
   };
 
-  const loader = new GLTFLoader();
-  loader.setMeshoptDecoder(MeshoptDecoder);
-
-  loader.load(
-    "./assets/models/sentinel-hero.glb",
-    (gltf) => {
-      model = gltf.scene;
+  function showModel() {
+      model = buildInspectionStack();
 
       const box = new THREE.Box3().setFromObject(model);
       box.getSize(modelOriginalSize);
@@ -2462,25 +2456,8 @@ const HERO_MODEL_REVEAL_HANDOFF_LEAD_SECONDS = 1.15;
       modelLoaded = true;
       loadRegistry.markModelReady("heroScript-stagging");
       maybeFinishPreloader();
-    },
-    // onProgress callback
-    (event) => {
-      const progress = event.total > 0 ? event.loaded / event.total : 0;
-      loadRegistry.setModelProgress(
-        "heroScript-stagging",
-        event.loaded,
-        event.total,
-      );
-      // Log model loading progress every 25%
-      if (progress > 0 && Math.round(progress * 100) % 25 === 0) {
-        console.log(`[heroScript-stagging] Model loading: ${Math.round(progress * 100)}%`);
-      }
-    },
-    // onError callback
-    (error) => {
-      // console.error('Error loading model:', error);
-    },
-  );
+  }
+  queueMicrotask(showModel);
 
   function maybeFinishPreloader() {
     if (!preloaderComplete && modelLoaded && areRequiredAssetsReady()) {

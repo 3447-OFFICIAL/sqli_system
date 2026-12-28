@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { buildInspectionStack } from "./inspectionStack.js";
 import { GUI } from "three/addons/libs/lil-gui.module.min.js";
 
 function getSentinelAegisLoadRegistry() {
@@ -413,14 +413,12 @@ const labelContainer = createLabelContainer();
 const triggerElement = document.querySelector(".section_home-features");
 const textElement = document.querySelector(".home_text-animate");
 const scrubSlider = document.getElementById("explode-scrub");
-const SCREEN_ROUGHNESS_GROUP_NAME = "Group3001_11";
-const SCREEN_ROUGHNESS_VALUE = 1;
 const MOBILE_LABEL_VISIBLE_PROGRESS = 0.78;
 const DESKTOP_LABEL_VISIBLE_PROGRESS = 0.88;
 
 
   let START_ROTATION = { x: 1.55, y: 0, z: 0 };
-  let END_ROTATION = { x: 0.25, y: -0.7, z: 0 };
+  let END_ROTATION = { x: 0.42, y: -0.7, z: 0 };
 
 
 // null where WebGL is off or unavailable: the section then shows without the 3D model
@@ -789,9 +787,6 @@ if (renderer) {
   });
 
 
-  const loader = new GLTFLoader();
-  const modelUrl =
-    "./assets/models/Explode_model.glb";
 
 
   let modelGroup,
@@ -804,14 +799,12 @@ if (renderer) {
 
 
   const layerKeywords = [
-    { keywords: ["button"], dir: 1.0 },
-    { keywords: ["Upper_Case"], dir: 0.8 },
-    { keywords: ["Screen"], dir: 0.3333 },
-    { keywords: ["Mother_Board", "Antenna"], dir: 0.0 },
-    { keywords: ["Board_2_with_chips"], dir: -0.3333 },
-    { keywords: ["Battery_and_screw_holders"], dir: -0.8 },
-    { keywords: ["Bottom_Case"], dir: -0.96 },
-    { keywords: ["Screw"], dir: -1.0 },
+    { keywords: ["console"], dir: 0.9 },
+    { keywords: ["modes"], dir: 0.54 },
+    { keywords: ["proxy"], dir: 0.18 },
+    { keywords: ["model"], dir: -0.18 },
+    { keywords: ["allowlist"], dir: -0.54 },
+    { keywords: ["log"], dir: -0.9 },
   ];
 
 
@@ -879,14 +872,12 @@ if (renderer) {
   // Layer Settings GUI Controls
   const layerFolder = gui.addFolder("Layer Settings");
   const layerNames = [
-    "Joystick",
-    "Housing",
-    "Screen",
-    "Motherboard",
-    "IR Receiver",
-    "Battery",
-    "Bottom Case",
-    "Screw",
+    "Operator console",
+    "Modes",
+    "Wire proxy",
+    "Classifier",
+    "Allow-list",
+    "Decision log",
   ];
 
 
@@ -926,120 +917,37 @@ if (renderer) {
       targets = targets[0].children;
     const layerData = [];
 
-
-    // List of keywords to hide (case-insensitive) - hide 3, show 6
-    const hideKeywords = ["upper_case", "button", "screw"];
-
-
     // Map of layer name keywords to display names for the 6 visible layers
     const layerNameMap = {
-      antenna: ["MySQL", "Wire Proxy"],
-      mother_board: ["Observe &", "Block Modes"],
-      screen: ["Operator", "Console"],
-      board_2_with_chips: ["Query Allow-List"],
-      battery_and_screw_holders: ["SQL-BERT +", "LightGBM"],
-      bottom_case: ["Live", "Decision Log"],
+      console: ["Operator", "Console"],
+      modes: ["Observe &", "Block Modes"],
+      proxy: ["MySQL", "Wire Proxy"],
+      model: ["SQL-BERT +", "LightGBM"],
+      allowlist: ["Query Allow-List"],
+      log: ["Live", "Decision Log"],
     };
 
 
     targets.forEach((child) => {
       if (!child.isMesh && !child.isGroup) return;
       const info = getLayerInfo(child.name || "");
+      const lines = layerNameMap[child.name] || [child.name];
 
-
-      // Check if this layer should be hidden
-      const lowerName = child.name.toLowerCase();
-
-
-      // Check if this layer has a display name in layerNameMap (prioritize showing these)
-      let displayName = "";
-      let displayNameHtml = "";
-      let hasDisplayName = false;
-      for (const [keyword, customName] of Object.entries(layerNameMap)) {
-        if (lowerName.includes(keyword)) {
-          const labelLines = Array.isArray(customName)
-            ? customName
-            : [customName];
-          displayName = labelLines.join(" ");
-          displayNameHtml = labelLines.join("<br>");
-          hasDisplayName = true;
-          break;
-        }
-      }
-
-
-      // Only hide if it doesn't have a display name AND matches hideKeywords
-      const shouldHide =
-        !hasDisplayName &&
-        hideKeywords.some((keyword) => lowerName.includes(keyword));
-
-
-      if (shouldHide) {
-        // Still add to layers for animation, but with empty displayName so no label shows
-        layerData.push({
-          object: child,
-          start: child.position.clone(),
-          rank: info.rank,
-          name: child.name,
-          displayName: "", // Empty = no label
-          displayNameHtml: "",
-          explode: true,
-          dir: info.dir,
-          labelEl: null,
-          lineEl: null,
-        });
-      } else {
-        // If no custom display name found, use the original name
-        if (!hasDisplayName) {
-          displayName = child.name;
-          displayNameHtml = child.name;
-        }
-
-
-        layerData.push({
-          object: child,
-          start: child.position.clone(),
-          rank: info.rank,
-          name: child.name,
-          displayName: displayName,
-          displayNameHtml: displayNameHtml || displayName,
-          explode: true,
-          dir: info.dir,
-          labelEl: null,
-          lineEl: null,
-        });
-      }
+      layerData.push({
+        object: child,
+        start: child.position.clone(),
+        rank: info.rank,
+        name: child.name,
+        displayName: lines.join(" "),
+        displayNameHtml: lines.join("<br>"),
+        explode: true,
+        dir: info.dir,
+        labelEl: null,
+        lineEl: null,
+      });
     });
     layerData.sort((a, b) => a.rank - b.rank);
     return layerData;
-  }
-
-
-  function setGroupMaterialRoughness(root, groupName, roughness) {
-    const targetGroup = root.getObjectByName(groupName);
-    if (!targetGroup) return;
-
-    targetGroup.traverse((object) => {
-      if (!object.isMesh || !object.material) return;
-
-      const materials = Array.isArray(object.material)
-        ? object.material
-        : [object.material];
-      const updatedMaterials = materials.map((material) => {
-        const nextMaterial = material.clone();
-
-        if ("roughness" in nextMaterial) {
-          nextMaterial.roughness = roughness;
-          nextMaterial.needsUpdate = true;
-        }
-
-        return nextMaterial;
-      });
-
-      object.material = Array.isArray(object.material)
-        ? updatedMaterials
-        : updatedMaterials[0];
-    });
   }
 
 
@@ -1182,12 +1090,8 @@ if (renderer) {
 
 
       // Define which layers go on left vs right
-      const leftKeywords = [
-        "screen",
-        "mother_board",
-        "battery_and_screw_holders",
-      ];
-      const rightKeywords = ["antenna", "bottom_case", "board_2_with_chips"];
+      const leftKeywords = ["console", "proxy", "allowlist"];
+      const rightKeywords = ["modes", "model", "log"];
 
 
       // Determine side based on layer name
@@ -1225,15 +1129,6 @@ if (renderer) {
 
 
   function getDesktopLabelYOffset(layer) {
-    if (layer.displayName === "Live Decision Log") {
-      if (isTabletLayoutWidth(window.innerWidth)) {
-        return TABLET_HIGH_SPEED_M2_LABEL_Y_OFFSET;
-      }
-      return guiParams.highSpeedM2SlotLabelYOffset;
-    }
-    if (layer.displayName === "MySQL Wire Proxy") {
-      return guiParams.smaAntennasLabelYOffset;
-    }
     return 0;
   }
 
@@ -2074,16 +1969,7 @@ if (renderer) {
   }
 
 
-  loader.load(
-    modelUrl,
-    (gltf) => {
-      const model = gltf.scene;
-      setGroupMaterialRoughness(
-        model,
-        SCREEN_ROUGHNESS_GROUP_NAME,
-        SCREEN_ROUGHNESS_VALUE,
-      );
-
+  function showModel(model) {
       const box = new THREE.Box3().setFromObject(model);
       const center = box.getCenter(new THREE.Vector3());
       model.position.sub(center);
@@ -2129,15 +2015,8 @@ if (renderer) {
 
       loadRegistry.markModelReady("explodeModel-stagging");
       handleScroll();
-    },
-    (event) => {
-      loadRegistry.setModelProgress(
-        "explodeModel-stagging",
-        event.loaded,
-        event.total,
-      );
-    },
-  );
+  }
+  queueMicrotask(() => showModel(buildInspectionStack()));
 
   function updateExplodeSceneVisibility() {
     if (!container) return;
