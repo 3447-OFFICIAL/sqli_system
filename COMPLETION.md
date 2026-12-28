@@ -24,14 +24,14 @@ the API and the console work on everything checked. Nothing has been pushed or d
 | 3 | Forms | Pass | 18 | Tests | Pass |
 | 4 | API | Pass | 19 | Build and deploy | Fail (fresh clone); deploy not run |
 | 5 | Login and permissions | Pass | 20 | Monitoring | Fail (no alerting) |
-| 6 | Security | Fail (two advisories; token in localStorage) | 21 | Public pages | Fail (claims, below) |
+| 6 | Security | Fail (two advisories; token in localStorage) | 21 | Public pages | Fail (device pictures) |
 | 7 | Privacy | Pass | 22 | Docs and legal | Fail (licences unconfirmed) |
 | 8 | Database | Pass (backup, restore, rollback) | 23 | Reliability and cost | Not checked |
 | 9 | External services | Pass | 24 | Mobile and desktop apps | N/A |
 | 10 | Jobs, real time | Pass | 25 | ML and data | Not checked (no training run) |
 | 11 | AI behaviour | Fail | 26 | Command line | Not checked in full |
 | 12 | Responsive UI | Pass | 27 | Games | N/A |
-| 13 | Accessibility | Pass on an automated scan; no screen reader | 28 | Hardware | N/A, but see claims |
+| 13 | Accessibility | Pass on an automated scan; no screen reader | 28 | Hardware | N/A |
 | 14 | Browsers | Not checked (Chromium only) | 29 | Research claims | Not checked in full |
 | 15 | Performance | Not checked (no targets set) | 30 | Proxy specifics | Pass |
 
@@ -41,11 +41,14 @@ the API and the console work on everything checked. Nothing has been pushed or d
   0.35 % and 2.07 %; one AI-written statement per application passes, harmlessly, inside a quoted string). Corrected.
 * The simulator reported every verdict as an error on a redirected Windows console. Fixed.
 * Accessibility: page language, unnamed links, footer contrast, unfocusable code. Fixed.
-* **Not fixed, needs you:** the home page advertises a physical device (3-inch touch display, joystick, antennas,
-  GPIO, battery) and "offensive and defensive tools to infiltrate systems". Nothing here is a device.
+* The home page advertised a physical device that does not exist. **Copy rewritten** to describe the software
+  (2026-12-28): labels, headings, search and social text, and the structured data, which also claimed a 5-star
+  rating from one review and a pre-order.
+* **Still shows a device:** the 3D exploded model, the handheld picture and the social share image. The layout
+  was kept, so no pictures were replaced.
 
 ### Commands run
-`python -m unittest discover -s tests -p "test_*.py"` (167 pass), `npm run lint`, `npm test` (17 pass), `npm audit`
+`python -m unittest discover -s tests -p "test_*.py"` (168 pass), `npm run lint`, `npm test` (17 pass), `npm audit`
 (0), five guard mutations (all caught), `semantiguard.proxy` against MySQL 8 with PyMySQL, mysql-connector,
 SQLAlchemy and the `mysql` client, `semantiguard.manifest|data|gate|csic|eval_allowlist|report|e2e`,
 `waf/simulator.py`, `docker compose` build, backup, restore and rollback, axe-core on every page.
@@ -131,7 +134,7 @@ changed, Blocked. 6. `/predict` keeps storing text as typed: unchanged.
 6. Should `/predict` keep storing text as typed?
 7. Retrain per application to get block mode usable?
 8. `.vercelignore` and `sentinel-aegis/vercel.json`: commit or delete?
-9. Is the device on the home page real? If not, may I remove that copy?
+9. No device exists (your answer). Replace the device pictures and 3D model, or label them as illustrations?
 
 ## Ledger (73 rows)
 
@@ -180,7 +183,7 @@ local commands and CI results (R). Scripts (X) were not run.
 | D5 | System | Pass | Pass |
 | D6 | Unknown dashboard page | Not checked | Pass |
 | D7 | Guest redirect and sign out | Pass | Pass |
-| S1 | Home | Fail (B1, B15) | **Fail** (device claims; 24 GSAP warnings) |
+| S1 | Home | Fail (B1, B15) | **Fail** (device pictures; 24 GSAP warnings) |
 | S2 | API reference | Pass | Pass |
 | S3 | Privacy | Fail (B1, B11) | Pass |
 | S4 | Terms | Fail (B15) | Pass |

@@ -933,12 +933,12 @@ if (renderer) {
 
     // Map of layer name keywords to display names for the 6 visible layers
     const layerNameMap = {
-      antenna: ["Interchangeable", "SMA Antennas"],
-      mother_board: ["Tactile Joystick", "& Button"],
-      screen: ['3" Touch', "Display"],
-      board_2_with_chips: ["Expandable GPIO"],
-      battery_and_screw_holders: ["High-Capacity", "Battery"],
-      bottom_case: ["High-speed", "M.2 slot"],
+      antenna: ["MySQL", "Wire Proxy"],
+      mother_board: ["Observe &", "Block Modes"],
+      screen: ["Operator", "Console"],
+      board_2_with_chips: ["Query Allow-List"],
+      battery_and_screw_holders: ["SQL-BERT +", "LightGBM"],
+      bottom_case: ["Live", "Decision Log"],
     };
 
 
@@ -1225,7 +1225,7 @@ if (renderer) {
 
 
   function getDesktopLabelYOffset(layer) {
-    if (layer.displayName === "High-speed M.2 slot") {
+    if (layer.displayName === "Live Decision Log") {
       if (isTabletLayoutWidth(window.innerWidth)) {
         return TABLET_HIGH_SPEED_M2_LABEL_Y_OFFSET;
       }

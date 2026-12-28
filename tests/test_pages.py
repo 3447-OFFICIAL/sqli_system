@@ -1,5 +1,6 @@
 """Serving the site. Run: python -m unittest tests.test_pages"""
 import asyncio
+import json
 import os
 import re
 import tempfile
@@ -146,6 +147,27 @@ class PublishedSite(unittest.TestCase):
                     self.assertIn("aria-label=", link)
                 for call in re.findall(r"new SplitText\([^;]*;", page):
                     self.assertIn("aria: 'none'", call.replace('"', "'"))
+
+    def test_the_home_page_describes_software_with_the_measured_figures(self):
+        page = dict(self.pages())["index.html"]
+        with open(os.path.join(SITE, "assets", "js", "explodeModel.js"), encoding="utf-8") as handle:
+            script = handle.read()
+        labels = script[script.index("const layerNameMap"):]
+        labels = labels[:labels.index("};")]
+        for device in ("joystick", "antennas", "gpio", "touch display", "m.2 slot", "cyber device", "about the device",
+                       "wireless signals", "infiltrat"):
+            self.assertNotIn(device, page.lower())
+        for device in ("Joystick", "SMA Antennas", "GPIO", "Touch", "M.2", "Capacity"):
+            self.assertNotIn(device, labels)
+        with open(os.path.join(manifest.ROOT, "results", "allowlist_eval.json"), encoding="utf-8") as handle:
+            measured = json.load(handle)
+        for app_name in ("wordpress", "redmine"):
+            # one decimal: the file's 0.03125 is written 3.13 on the page
+            self.assertIn(f'to {100 * measured[app_name]["allowlist_plus_frozen"]["benign_fpr"]:.1f}', page)
+        for invented in ("aggregateRating", "PreOrder", '"@type": "Product"'):
+            self.assertNotIn(invented, page)
+        for old in ("0.35% FP", "2.07%", "0 / 94"):
+            self.assertNotIn(old, page)
 
 
 if __name__ == "__main__":
