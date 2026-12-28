@@ -29,6 +29,10 @@ COPY . /app/
 RUN mkdir -p /app/static
 COPY --from=frontend-builder /app/frontend/dist /app/static
 
+# Run as an ordinary user; only the decision log's folder is writable. The older ensemble caches in its home.
+RUN useradd --uid 10001 --create-home aegis && mkdir -p /app/logs && chown aegis /app/logs
+USER aegis
+
 # Expose port
 EXPOSE 8000
 
@@ -37,6 +41,7 @@ ENV PYTHONPATH=/app
 # The SQL-SemantiGuard model is not in the image: mount it here (see docker-compose.yml).
 ENV AEGIS_MODEL_DIR=/app/models
 ENV DASHBOARD_DIR=/app/static
+ENV DATABASE_URL=sqlite:////app/logs/decisions.db
 
 # Start command
 CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
