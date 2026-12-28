@@ -33,7 +33,7 @@ export const RECIPE = [
 export const OLDER = {
   csic: { detected: 0.228, fpr: 0.033 },
   allowlist: [
-    { app: 'WordPress', key: 'wordpress', before: 0.2708, after: 0.0313 },
+    { app: 'WordPress', key: 'wordpress', before: 0.2708, after: 0.03125 },
     { app: 'Redmine', key: 'redmine', before: 0.2025, after: 0.0661 },
   ],
 };
