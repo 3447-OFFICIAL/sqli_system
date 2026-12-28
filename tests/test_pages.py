@@ -138,6 +138,15 @@ class PublishedSite(unittest.TestCase):
                 self.assertNotIn("website-files.com\"", page)
                 self.assertLessEqual(len(re.findall(r"effective date", page, re.I)), 1)
 
+    def test_pages_name_their_language_and_their_icon_links(self):
+        for name, page in self.pages():
+            with self.subTest(name):
+                self.assertRegex(page, r"<html[^>]* lang=")
+                for link in re.findall(r'<a\b[^>]*(?:discord\.gg|scroll-to-top)[^>]*>', page):
+                    self.assertIn("aria-label=", link)
+                for call in re.findall(r"new SplitText\([^;]*;", page):
+                    self.assertIn("aria: 'none'", call.replace('"', "'"))
+
 
 if __name__ == "__main__":
     unittest.main()

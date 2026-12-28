@@ -53,33 +53,33 @@ export function Quickstart() {
       <p>This runs the API, the console and the MySQL proxy on one machine. You need Python 3.11, a compatible Node.js (20.19 or later, or 22.12 or later) and a MySQL server to protect.</p>
 
       <h2>1. Install</h2>
-      <pre>{`python -m venv .venv
+      <pre tabIndex={0}>{`python -m venv .venv
 .venv\\Scripts\\activate        # Linux or macOS: source .venv/bin/activate
 pip install -r requirements.txt
 npm --prefix frontend-simple ci`}</pre>
 
       <h2>2. Provide the model</h2>
       <p>The trained model (about 420 MB) is not in git or in the Docker image. Put it in <code>data/models/semantiguard</code>, or point <code>AEGIS_MODEL_DIR</code> at it. The folder needs a <code>manifest.json</code>; a folder without one needs:</p>
-      <pre>python -m semantiguard.manifest &lt;folder&gt;</pre>
+      <pre tabIndex={0}>python -m semantiguard.manifest &lt;folder&gt;</pre>
       <p>The API refuses to start when the model is missing or differs from its manifest. <code>AEGIS_DETECTOR=ensemble</code> runs the older detector instead.</p>
 
       <h2>3. Share one decision log</h2>
       <p>Set the same <code>DATABASE_URL</code> in the terminal that runs the API and the one that runs the proxy. Without it both use a SQLite file in the repository.</p>
-      <pre>{`$env:DATABASE_URL = "sqlite:///D:/aegis/decisions.db"   # PowerShell
+      <pre tabIndex={0}>{`$env:DATABASE_URL = "sqlite:///D:/aegis/decisions.db"   # PowerShell
 export DATABASE_URL=sqlite:////var/lib/aegis/decisions.db  # bash`}</pre>
 
       <h2>4. Start the API and console</h2>
-      <pre>{`uvicorn api.main:app --port 8000
+      <pre tabIndex={0}>{`uvicorn api.main:app --port 8000
 npm --prefix frontend-simple run dev`}</pre>
       <p>The console is at <code>http://localhost:5173</code>, or at <code>http://localhost:8000/app/</code> from the API after <code>npm run build</code>. In development the sign-in is <code>admin</code>. Set <code>AEGIS_ADMIN_PASSWORD</code>, or use the one the API prints when it starts without it. With <code>AEGIS_ENV=production</code> you must set <code>SECRET_KEY</code> and <code>AEGIS_ADMIN_PASSWORD</code>. The API’s own reference is at <a className="link" href={`${API_BASE}/docs`}>{`${API_BASE}/docs`}</a> while the API is running (not in production).</p>
 
       <h2>5. Start the proxy in observe mode</h2>
-      <pre>python -m semantiguard.proxy --listen 127.0.0.1:3307 --server 127.0.0.1:3306 --mode observe</pre>
+      <pre tabIndex={0}>python -m semantiguard.proxy --listen 127.0.0.1:3307 --server 127.0.0.1:3306 --mode observe</pre>
       <p>Point the application at port 3307. The default mode is <code>observe</code>, which blocks nothing. Add <code>--mode block</code> only after you have reviewed the decisions.</p>
 
       <h2>Docker</h2>
       <p>The image serves the built console from the API on port 8000. The model is mounted from <code>data/models/semantiguard</code> (<code>AEGIS_MODEL_PATH</code>).</p>
-      <pre>{`docker compose up -d --build
+      <pre tabIndex={0}>{`docker compose up -d --build
 MYSQL_SERVER=host.docker.internal:3306 docker compose --profile proxy up -d`}</pre>
     </Article>
   );
