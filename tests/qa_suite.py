@@ -31,6 +31,26 @@ QA_CASES = [
     ("1' OR '1'='1' /* bypassing waf */", True), # Tautology with trailing comment
 ]
 
+# Clear cases the older ensemble (what CI can run) gets right: a change in any of them fails the run.
+MUST = {QA_CASES[i][0] for i in (1, 3, 4, 5, 11)}
+
+
+def check_guards(headers):
+    """The refusals a caller must get, whatever model is loaded."""
+    ask = lambda query, **kw: requests.post(f"{BASE_URL}/predict", json={"query": query}, timeout=120, **kw).status_code
+    wrong = []
+    if ask("select 1") != 401:
+        wrong.append("a call without a token was not refused with 401")
+    time.sleep(1.1)
+    if ask("a" * 2049, headers=headers) != 413:
+        wrong.append("an over-long statement was not refused with 413")
+    time.sleep(1.1)
+    if (ask("select 1", headers=headers), ask("select 1", headers=headers)) != (200, 429):
+        wrong.append("a second request at once was not refused with 429")
+    time.sleep(1.1)
+    return wrong
+
+
 def run_qa_suite():
     print("="*60)
     print("      AEGIS SENTINEL: QA & ACCURACY SUITE")
@@ -42,6 +62,8 @@ def run_qa_suite():
 
     headers = {"Authorization": f"Bearer {token}"}
     
+    wrong = check_guards(headers)
+
     metrics = {
         "TP": 0, "TN": 0, "FP": 0, "FN": 0,
         "Total": len(QA_CASES)
@@ -73,6 +95,9 @@ def run_qa_suite():
                     metrics["FN"] += 1
                     status = "❌ FN (False Negative)"
                     
+                if payload in MUST and is_predicted_malicious != expected_malicious:
+                    wrong.append(f"wrong verdict for {payload!r}")
+
                 print(f"[{status}] payload: {payload[:30]}... | Risk: {pred_data['risk_level']}")
             else:
                 print(f"[!] Request failed: Status {res.status_code}")
@@ -96,10 +121,12 @@ def run_qa_suite():
     with open('qa_results.json', 'w') as f:
         json.dump(metrics, f)
 
-    # fails when the service does not answer; detection quality on these few cases is reported, not judged
+    # the other cases are reported, not judged: the older detector misses several of them
     answered = sum(metrics[k] for k in ("TP", "TN", "FP", "FN"))
     if answered < metrics["Total"]:
-        sys.exit(f"{metrics['Total'] - answered} requests were not answered")
+        wrong.append(f"{metrics['Total'] - answered} requests were not answered")
+    if wrong:
+        sys.exit("\n".join(wrong))
 
 if __name__ == "__main__":
     run_qa_suite()
