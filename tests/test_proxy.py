@@ -60,5 +60,32 @@ class ProxyRules(unittest.TestCase):
         self.assertEqual(asyncio.run(guard.blocks("select name from users where id = 5")), (False, "rules"))
 
 
+    def test_the_command_line_starts_in_observe_mode(self):
+        self.assertEqual(proxy.build_parser().parse_args([]).mode, "observe")
+
+    def test_session_statements_pass_without_the_model(self):
+        guard = proxy.Guard(Broken())  # the model would refuse everything
+        for text in ("BEGIN", "commit;", "ROLLBACK", "START TRANSACTION", "SET NAMES utf8mb4",
+                     "set names 'utf8mb4' collate utf8mb4_general_ci", "select @@version_comment limit 1",
+                     "SELECT @@version"):
+            with self.subTest(text):
+                self.assertEqual(asyncio.run(guard.blocks(text)), (False, "session statement"))
+
+    def test_nothing_can_ride_along_with_a_session_statement(self):
+        guard = proxy.Guard(Broken())
+        for text in ("BEGIN; DROP TABLE users", "SET NAMES utf8mb4, @x = load_file('/etc/passwd')",
+                     "select @@version, password from users", "commit -- x\nunion select 1"):
+            with self.subTest(text):
+                self.assertTrue(asyncio.run(guard.blocks(text))[0])
+
+    def test_strict_mode_still_refuses_an_unlearned_session_statement(self):
+        class Nothing:
+            def allow(self, *args):
+                return False
+
+        guard = proxy.Guard(Broken(), allowlist=Nothing(), strict=True)
+        self.assertEqual(asyncio.run(guard.blocks("BEGIN")), (True, "unknown shape"))
+
+
 if __name__ == "__main__":
     unittest.main()

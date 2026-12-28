@@ -182,6 +182,12 @@ def rules_verdict(query):
     return bool(signature_scores([query])[0]) or StructuralIntegrityCheck.validate(query)["is_high_risk"]
 
 
+# Statements drivers send on their own, which the models flag. Matched whole, so nothing can be appended to one.
+SESSION_STATEMENT = re.compile(
+    r"""\s*(?:begin|start\s+transaction|commit|rollback|set\s+names\s+(['"]?)\w+\1(?:\s+collate\s+\w+)?
+    |select\s+@@version(?:_comment)?(?:\s+limit\s+1)?)\s*;?\s*""", re.IGNORECASE | re.ASCII | re.VERBOSE)
+
+
 class Guard:
     def __init__(self, detector, sessions=None, timeout=0.5, threshold=0.5, on_failure="block", allowlist=None,
                  max_windows=300, queue_timeout=2.0, queue_limit=100, multi_statements=False, mode="block",
@@ -303,6 +309,8 @@ class Guard:
                 return False, "allowlist", None
         if self.strict:
             return True, "unknown shape", None
+        if SESSION_STATEMENT.fullmatch(read_tag(text)[1]):
+            return False, "session statement", None
         key = None
         if self.verdicts is not None and not read_tag(text)[0]:  # a tag changes the context the model sees
             key = hashlib.sha256(text.encode("utf-8", "surrogatepass")).digest()
@@ -523,12 +531,14 @@ async def main(args):
                   version=version, cache_size=args.cache_size, batch=batch, batch_chars=batch_chars)
     guard.probability("select 1")  # warm up before accepting traffic
     server = await serve(guard, address(args.listen), address(args.server))
+    if args.mode == "observe":
+        log.warning("observe mode: NOTHING IS BLOCKED, and multi-statements are on. Use --mode block to enforce.")
     log.info("listening on %s, forwarding to %s, mode %s, model %s", args.listen, args.server, args.mode, version)
     async with server:
         await asyncio.gather(server.serve_forever(), report(guard))
 
 
-if __name__ == "__main__":
+def build_parser():
     parser = argparse.ArgumentParser()
     parser.add_argument("--listen", default="127.0.0.1:3307")
     parser.add_argument("--server", default="127.0.0.1:3306")
@@ -542,12 +552,16 @@ if __name__ == "__main__":
     parser.add_argument("--cache-size", type=int, default=20000,
                         help="Exact statements whose model verdict is remembered (0: off)")
     parser.add_argument("--allow-multi-statements", action="store_true")
-    parser.add_argument("--mode", choices=["block", "observe"], default="block",
-                        help="observe: forward everything and only record what would have been refused")
+    parser.add_argument("--mode", choices=["block", "observe"], default="observe",
+                        help="observe (default): forward everything and record what block mode would refuse")
     parser.add_argument("--strict", action="store_true", help="Refuse statement shapes not in --allowlist")
     parser.add_argument("--events", default=os.getenv("DATABASE_URL", DEFAULT_DB),
                         help="Decision log database (empty to turn off)")
     parser.add_argument("--log-raw", action="store_true", help="Store statements with their literals")
     parser.add_argument("--retention-days", type=int, default=30)
+    return parser
+
+
+if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    asyncio.run(main(parser.parse_args()))
+    asyncio.run(main(build_parser().parse_args()))

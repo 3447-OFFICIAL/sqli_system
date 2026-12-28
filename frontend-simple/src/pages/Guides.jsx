@@ -75,7 +75,7 @@ npm --prefix frontend-simple run dev`}</pre>
 
       <h2>5. Start the proxy in observe mode</h2>
       <pre>python -m semantiguard.proxy --listen 127.0.0.1:3307 --server 127.0.0.1:3306 --mode observe</pre>
-      <p>Point the application at port 3307. The default mode is <code>block</code>, so keep <code>--mode observe</code> until you have reviewed the decisions.</p>
+      <p>Point the application at port 3307. The default mode is <code>observe</code>, which blocks nothing. Add <code>--mode block</code> only after you have reviewed the decisions.</p>
 
       <h2>Docker</h2>
       <p>The image serves the built console from the API on port 8000. The model is mounted from <code>data/models/semantiguard</code> (<code>AEGIS_MODEL_PATH</code>).</p>
@@ -92,7 +92,7 @@ export function OperatingModes() {
       <h2>Observe</h2>
       <p><code>--mode observe</code> forwards everything. A row labelled <strong>Would block</strong> was judged an attack; <strong>Would refuse</strong> means block mode would have refused it without a verdict.</p>
       <h2>Block</h2>
-      <p><code>--mode block</code> (the default) returns an error for <strong>Blocked</strong> and <strong>Refused</strong> statements. MySQL does not receive them.</p>
+      <p><code>--mode block</code> returns an error for <strong>Blocked</strong> and <strong>Refused</strong> statements. MySQL does not receive them.</p>
       <h2>Before you enable blocking</h2>
       <ol>
         <li>Run observe mode long enough to cover your normal traffic, including scheduled jobs.</li>

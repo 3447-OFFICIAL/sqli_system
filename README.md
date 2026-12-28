@@ -45,11 +45,13 @@ python -m semantiguard.proxy --listen 127.0.0.1:3307 --server 127.0.0.1:3306 --m
 ```
 
 Point the application at port 3307. Start in `observe` mode (everything is forwarded, and what would have been
-refused is recorded), review the dashboard, then switch to `--mode block` (the default).
+refused is recorded), review the dashboard, then switch to `--mode block`. Without `--mode` the proxy observes:
+nothing is refused, `--strict` included. `BEGIN`, `COMMIT`, `ROLLBACK`, `SET NAMES` and the version query are
+passed without the model (not in `--strict`).
 
 | Behaviour | Default | Option |
 | :--- | :--- | :--- |
-| Multi-statement queries (`a; b`) | switched off | `--allow-multi-statements` |
+| Multi-statement queries (`a; b`) | off in block mode, on in observe | `--allow-multi-statements` |
 | Refuse shapes not learned in advance | off | `--strict --allowlist file.json` |
 | Cost cap per statement (SQL-BERT windows) | 300 on GPU, 64 on CPU | `--max-windows` |
 | Model timeout | 0.5 s on GPU, 2 s on CPU | `--timeout` |
