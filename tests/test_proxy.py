@@ -108,6 +108,20 @@ class ProxyRules(unittest.TestCase):
             proxy.check(parser, parser.parse_args(["--strict", "--allowlist", "a.json"]))
         proxy.check(parser, parser.parse_args(["--strict", "--allowlist", "a.json", "--mode", "block"]))
 
+    def test_reading_or_writing_server_files_is_refused_without_the_model(self):
+        guard = proxy.Guard(Broken())
+        for text in ("SELECT LOAD_FILE('/etc/passwd')", "select load_file /* x */ ('/etc/passwd')",
+                     "select /*!50000 load_file*/('/etc/passwd')", "select `load_file`(0x2f657463)",
+                     "select * from users into outfile '/tmp/u'", "select 1 INTO/**/DUMPFILE 'x'"):
+            with self.subTest(text):
+                self.assertEqual(asyncio.run(guard.blocks(text)), (True, "file access"))
+
+    def test_the_words_inside_a_string_or_comment_are_left_to_the_model(self):
+        for text in ("select * from docs where body = 'how load_file() works'", "select 1 -- into outfile",
+                     "select load_file from uploads", "insert into outfiles values (1)"):
+            with self.subTest(text):
+                self.assertFalse(proxy.touches_server_files(text))
+
 
 if __name__ == "__main__":
     unittest.main()

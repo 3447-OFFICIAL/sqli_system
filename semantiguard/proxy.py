@@ -34,6 +34,7 @@ import numpy as np
 from model.validation import StructuralIntegrityCheck
 
 from .context import ContextTracker
+from .events import LITERAL
 from .manifest import MODEL_DIR, ROOT, verify
 from .rules import signature_scores
 
@@ -194,6 +195,16 @@ def session_statement(query):
     return SESSION_STATEMENT.fullmatch(query) if len(query) <= 200 else None
 
 
+# The models let LOAD_FILE through, and an application has no reason to use the database server's own files.
+SERVER_FILES = re.compile(r"\bload_file\s*\(|\binto\s+(?:out|dump)file\b", re.IGNORECASE)
+RUNS_AS_CODE = re.compile(r"/\*M?!\d*(.*?)\*/", re.DOTALL)  # MySQL executes what is inside these comments
+
+
+def touches_server_files(query):
+    code = LITERAL.sub(lambda m: m["name"] or " ", RUNS_AS_CODE.sub(r" \1 ", query))
+    return bool(SERVER_FILES.search(code.replace("`", "")))
+
+
 class Guard:
     def __init__(self, detector, sessions=None, timeout=0.5, threshold=0.5, on_failure="block", allowlist=None,
                  max_windows=300, queue_timeout=2.0, queue_limit=100, multi_statements=False, mode="block",
@@ -317,6 +328,8 @@ class Guard:
             return True, "unknown shape", None
         if session_statement(read_tag(text)[1]):
             return False, "session statement", None
+        if touches_server_files(read_tag(text)[1]):
+            return True, "file access", None
         key = None
         if self.verdicts is not None and not read_tag(text)[0]:  # a tag changes the context the model sees
             key = hashlib.sha256(text.encode("utf-8", "surrogatepass")).digest()
