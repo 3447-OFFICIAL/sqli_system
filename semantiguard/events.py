@@ -80,7 +80,8 @@ class Decision(Base):
 class Store:
     def __init__(self, url, retention_days=30):
         args = {"check_same_thread": False, "timeout": 5} if url.startswith("sqlite") else {}
-        self.engine, self.retention = create_engine(url, connect_args=args), retention_days
+        # hide_parameters: a database error must not copy statements into the server log
+        self.engine, self.retention = create_engine(url, connect_args=args, hide_parameters=True), retention_days
         Base.metadata.create_all(self.engine)
 
     def write(self, rows):

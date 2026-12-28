@@ -94,5 +94,15 @@ class Store(unittest.TestCase):
         log.store.close()
 
 
+class Failures(unittest.TestCase):
+    def test_a_failed_write_does_not_repeat_the_statement(self):
+        store = events.Store("sqlite://")
+        with self.assertRaises(Exception) as caught:
+            events.Base.metadata.drop_all(store.engine)  # what a broken database answers
+            store.write([{"query": "select 'hunter2'"}])
+        store.close()
+        self.assertNotIn("hunter2", str(caught.exception))
+
+
 if __name__ == "__main__":
     unittest.main()
