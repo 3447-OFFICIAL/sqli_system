@@ -52,6 +52,7 @@ SECURITY_HEADERS = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DEN
 mimetypes.add_type("text/javascript", ".mjs")  # some Windows registries call it text/plain
 SCRIPT_POLICY = ("script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; "
                  "object-src 'none'; base-uri 'self'")
+CONSOLE_POLICY = "script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
 
 
 @app.middleware("http")
@@ -59,8 +60,10 @@ async def security_headers(request: Request, call_next):
     response = await call_next(request)
     for name, value in SECURITY_HEADERS.items():
         response.headers.setdefault(name, value)
-    if not (API_DOCS and request.url.path.startswith(("/docs", "/redoc"))):  # those two need their CDN
-        response.headers.setdefault("Content-Security-Policy", SCRIPT_POLICY)
+    path = request.url.path
+    if not (API_DOCS and path.startswith(("/docs", "/redoc"))):  # those two need their CDN
+        console = path == "/app" or path.startswith("/app/")  # built files only, so no inline script
+        response.headers.setdefault("Content-Security-Policy", CONSOLE_POLICY if console else SCRIPT_POLICY)
     return response
 
 
@@ -359,8 +362,9 @@ class Dashboard(StaticFiles):
             if (error.status_code != 404 or parts[1] in self.NOT_PAGES or "." in parts[-1]
                     or "text/html" not in Headers(scope=scope).get("accept", "")):
                 raise
-            return FileResponse(os.path.join(self.directory, "index.html"),
-                                status_code=200 if self.PAGES.fullmatch(url) else 404)
+            if self.PAGES.fullmatch(url):
+                return FileResponse(os.path.join(self.directory, "index.html"))
+            return FileResponse(os.path.join(self.directory, "not-found.html"), status_code=404)
 
 
 class Console(StaticFiles):

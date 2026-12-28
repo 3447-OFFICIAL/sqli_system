@@ -21,7 +21,7 @@ class Pages(unittest.TestCase):
         cls.folder = tempfile.TemporaryDirectory()
         os.mkdir(os.path.join(cls.folder.name, "assets"))
         for name, text in (("index.html", "<!doctype html>app"), ("assets/a.js", "js"),
-                           ("api-docs.html", "docs"), ("privacy-policy.html", "p"), ("terms-of-service.html", "t")):
+                           ("api-docs.html", "docs"), ("not-found.html", "nf"), ("privacy-policy.html", "p"), ("terms-of-service.html", "t")):
             with open(os.path.join(cls.folder.name, name), "w") as handle:
                 handle.write(text)
         cls.app = FastAPI()
@@ -59,7 +59,13 @@ class Pages(unittest.TestCase):
                 sent.append({"type": "http.response.start", "status": error.status_code, "headers": []})
 
         asyncio.run(call())
+        self.sent = sent
         return sent[0]["status"], dict(sent[0]["headers"]).get(b"content-type", b"").decode().split(";")[0]
+
+    def body(self, path):
+        """What a GET sends back, for a page served from a file."""
+        client = TestClient(self.app)
+        return client.get(path, headers={"accept": HTML}).content
 
     def test_every_page_answers_with_and_without_its_extension(self):
         for path in ("/", "/api-docs", "/api-docs.html", "/privacy-policy", "/privacy-policy.html",
@@ -73,6 +79,12 @@ class Pages(unittest.TestCase):
     def test_an_unknown_page_gets_the_home_page_but_still_says_404(self):
         for path in ("/nope", "/product", "/demo", "/dashboard/decisions/42"):
             self.assertEqual(self.get(path), (404, "text/html"), path)
+
+    def test_an_unknown_address_shows_the_not_found_page_not_the_home_page(self):
+        with open(os.path.join(SITE, "not-found.html"), encoding="utf-8") as handle:
+            self.assertIn("Page not found", handle.read())
+        self.assertTrue(os.path.isfile(os.path.join(SITE, "robots.txt")))
+        self.assertEqual(self.body("/nope"), b"nf")
 
     def test_missing_files_and_api_paths_are_never_answered_with_a_page(self):
         for path in ("/assets/gone.js", "/assets/gone", "/gone.png", "/predict", "/token", "/logs/x", "/healthz/x",

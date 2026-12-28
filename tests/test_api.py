@@ -140,6 +140,8 @@ class Headers(unittest.TestCase):
         self.assertEqual(headers("/docs"), main.SECURITY_HEADERS)
         with patch.object(main, "API_DOCS", False):  # production: no exception left
             self.assertIn("Content-Security-Policy", headers("/docs"))
+        console = headers("/app/login")["Content-Security-Policy"]
+        self.assertIn("script-src 'self';", console)  # the built console has no inline script
         directives = dict(part.split(None, 1) for part in main.SCRIPT_POLICY.split("; "))
         self.assertEqual(directives["script-src"], "'self' 'unsafe-inline' 'wasm-unsafe-eval'")
 
