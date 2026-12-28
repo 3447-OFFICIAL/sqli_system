@@ -134,6 +134,8 @@ class PublishedSite(unittest.TestCase):
                 self.assertNotIn("fonts.googleapis.com", page)
                 self.assertNotIn("fonts.gstatic.com", page)
                 self.assertNotIn('href="#"', page)
+                self.assertNotIn('href="https://discord.com/"', page)
+                self.assertNotIn("website-files.com\"", page)
                 self.assertLessEqual(len(re.findall(r"effective date", page, re.I)), 1)
 
 
