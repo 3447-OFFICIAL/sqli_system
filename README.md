@@ -303,6 +303,25 @@ docker compose up -d --build
 MYSQL_SERVER=host.docker.internal:3306 docker compose --profile proxy up -d   # adds the proxy, observe mode
 ```
 
+### Back up and roll back
+The only data is the decision log. Copy it while the API runs:
+
+```bash
+docker compose exec api python -c "import sqlite3; a=sqlite3.connect('/app/logs/decisions.db'); b=sqlite3.connect('/app/logs/backup.db'); a.backup(b); b.close()"
+docker compose cp api:/app/logs/backup.db ./decisions-backup.db
+```
+
+To restore: `docker compose stop`, then `docker compose cp ./decisions-backup.db api:/app/logs/decisions.db`, then
+`docker compose up -d`.
+
+To roll back a bad release, check out the last good commit and rebuild. Run `git switch main` before the next
+deploy.
+
+```bash
+git checkout <last-good-commit>
+docker compose up -d --build --wait --wait-timeout 900
+```
+
 ---
 
 ## 📄 License
