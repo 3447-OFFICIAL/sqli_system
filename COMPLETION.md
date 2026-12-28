@@ -21,26 +21,66 @@ changed, Blocked. 6. `/predict` keeps storing text as typed: unchanged.
 
 ## Problems
 
-| ID | Sev | Problem | Status |
-|---|---|---|---|
-| B1 | P0 | Home form posts to webflow.com | Open |
-| B2 | P0 | Fresh clone cannot start the default detector | Open |
-| B3 | P0 | Block mode refuses ordinary SQL | Open |
-| B4 | P1 | Tests pass with auth, blocking or limits removed | Open |
-| B5 | P1 | `LOAD_FILE` forwarded | Open |
-| B6 | P1 | `/predict` 500 on a lone surrogate | Open |
-| B7 | P1 | `/predict` 500 when the database is locked | Open |
-| B8 | P1 | Proxy silent when MySQL is down | Open |
-| B9 | P1 | Decisions older than 500 cannot be opened | Open |
-| B10 | P1 | Ensemble crashes when output is redirected on Windows | Open |
-| B11 | P1 | Privacy page shows two effective dates | Open |
-| B12 | P1 | CI smoke test checks no verdicts | Open |
-| B13 | P1 | No rollback or backup steps | Open |
-| B14 | P1 | Dependency advisories | Open |
-| B15 | P2 | Dead links, 404 shows home page, GSAP warnings, unlabeled field | Open |
-| B16 | P2 | No robots.txt | Open |
-| B17 | P2 | Container runs as root; inline scripts allowed; token in localStorage | Open |
-| B18 | P2 | `sqli_logs.db` tracked; no `.env.example`; stale roadmap | Open |
+| ID | Sev | Problem | Status now | Checked by |
+|---|---|---|---|---|
+| B1 | P0 | Home form posts to webflow.com | Fixed | Browser: no form, no outside requests on four pages |
+| B2 | P0 | Fresh clone cannot start the default detector | **Open**: model stays private; README gives the `ensemble` route | Docker: `ensemble` starts without the model |
+| B3 | P0 | Block mode refuses ordinary SQL | **Partly**: observe is the default; 5 of 24 ordinary statements still refused in block mode (was 8) | MySQL 8 probe |
+| B4 | P1 | Tests pass with auth, blocking or limits removed | Fixed | 5 of 5 mutants now fail the suite |
+| B5 | P1 | `LOAD_FILE` forwarded | Fixed: the words are refused anywhere in a statement, strings included | MySQL 8, unit tests |
+| B6 | P1 | `/predict` 500 on a lone surrogate | Fixed (422) | Live API |
+| B7 | P1 | `/predict` 500 when the database is locked | Fixed: verdict returned, `id` null | Live API with a locked database |
+| B8 | P1 | Proxy silent when MySQL is down | Fixed | Stopped MySQL |
+| B9 | P1 | Decisions older than 500 cannot be opened | Fixed: `GET /decision` | Browser; not tried with more than 500 rows |
+| B10 | P1 | Ensemble crashes on a redirected Windows console | Fixed | Loaded with cp1252 output |
+| B11 | P1 | Two effective dates | Fixed | Unit test |
+| B12 | P1 | Smoke test checks no verdicts | Fixed: asserts 401, 413, 429 and five clear verdicts | Run against a local `ensemble`; not run in CI |
+| B13 | P1 | No rollback or backup steps | Documented | Backup command run in a container; restore and rollback not run |
+| B14 | P1 | Dependency advisories | **Partly**: torch 2.13.0, pip and setuptools updated; `lightgbm` and `pillow` have no fixed release | Identical scores on 1,018 statements; pip-audit |
+| B15 | P2 | Dead links, 404 shows home page, GSAP warnings, unlabeled field | **Partly**: all fixed except 24 GSAP console warnings | Browser |
+| B16 | P2 | No robots.txt | Fixed (no sitemap: domain unknown) | Live request |
+| B17 | P2 | Root container; inline scripts; token in localStorage | **Partly**: non-root, no inline script under `/app/`; the site's inline scripts and the token's storage are unchanged | Docker, live headers |
+| B18 | P2 | Tracked database; no `.env.example`; stale roadmap | Fixed: untracked (history keeps it), example added, roadmap marked historical | `git status` |
+
+## Found while fixing
+
+* An automated review found that the first `LOAD_FILE` rule could be got round with quoting tricks, and that the
+  first session-statement pass allowed `SET NAMES gbk`. Both were fixed with tests.
+* A failed database write copied the statement into the server log. Fixed.
+* `frontend-simple/.env.local` (local, untracked) makes a local console build call port 8010. Docker ignores it.
+* `index.html` of the console is sent without `Cache-Control`, so a browser can keep the old page after an upgrade.
+  Not changed.
+
+## Finished means, now
+
+| # | Result |
+|---|---|
+| F1 | Partly: works with the private model, or with the weaker `ensemble` (checked in Docker) |
+| F2 | **Fail**: block mode still refuses some ordinary statements |
+| F3 | Pass |
+| F4 | Pass |
+| F5 | Pass for the pages checked; the licences of the template, fonts, images and GSAP are **not** confirmed |
+
+## Upgrading
+
+* The proxy now observes unless started with `--mode block`. Add it wherever blocking is expected.
+* `--strict` now requires `--mode block`.
+* A decision-log volume made by an earlier image belongs to root:
+  `docker compose run --rm --user root api chown -R aegis /app/logs`
+
+## Open, for the operator
+
+1. Push `main`? Nothing is pushed. A push runs GitHub Actions and may deploy a preview; pull request 9 will close as merged.
+2. Where should the model be published, if anywhere?
+3. Do you have the right to publish the template's scripts, fonts and images, and GSAP?
+4. Is `discord.gg/WpUJerxwFh` your server?
+5. Is anything deployed from this repository? A live copy of the old home page still has the form.
+6. Should `/predict` keep storing text as typed?
+7. Retrain per application to get block mode usable?
+8. `.vercelignore` and `sentinel-aegis/vercel.json`: commit or delete?
+
+Not checked: strict mode with a real allow-list, prepared statements, Redis sessions, concurrent clients, restore
+and rollback, deploy, Firefox and Safari, an accessibility scan, and the training scripts.
 
 ## Ledger at audit (73 rows: Pass 37, Fail 11, Not checked 25)
 
