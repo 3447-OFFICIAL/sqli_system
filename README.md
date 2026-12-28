@@ -311,8 +311,14 @@ docker compose exec api python -c "import sqlite3; a=sqlite3.connect('/app/logs/
 docker compose cp api:/app/logs/backup.db ./decisions-backup.db
 ```
 
-To restore: `docker compose stop`, then `docker compose cp ./decisions-backup.db api:/app/logs/decisions.db`, then
-`docker compose up -d`.
+To restore (the `chown` matters: a copied file belongs to root, and the log would be read-only):
+
+```bash
+docker compose stop
+docker compose cp ./decisions-backup.db api:/app/logs/decisions.db
+docker compose run --rm --no-deps --user root api chown -R aegis /app/logs
+docker compose up -d
+```
 
 To roll back a bad release, check out the last good commit and rebuild. Run `git switch main` before the next
 deploy.
