@@ -42,11 +42,12 @@ def check_guards(headers):
     if ask("select 1") != 401:
         wrong.append("a call without a token was not refused with 401")
     time.sleep(1.1)
-    if ask("a" * 2049, headers=headers) != 413:
-        wrong.append("an over-long statement was not refused with 413")
+    # the rate limit is checked before the size, so this needs no model and does not depend on how fast one is
+    if (ask("a" * 2049, headers=headers), ask("a" * 2049, headers=headers)) != (413, 429):
+        wrong.append("over-long statements sent at once were not refused with 413 then 429")
     time.sleep(1.1)
-    if (ask("select 1", headers=headers), ask("select 1", headers=headers)) != (200, 429):
-        wrong.append("a second request at once was not refused with 429")
+    if ask("select 1", headers=headers) != 200:
+        wrong.append("an ordinary call was not answered")
     time.sleep(1.1)
     return wrong
 
