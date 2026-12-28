@@ -1231,7 +1231,7 @@ if (renderer) {
       }
       return guiParams.highSpeedM2SlotLabelYOffset;
     }
-    if (layer.displayName === "Interchangeable SMA Antennas") {
+    if (layer.displayName === "MySQL Wire Proxy") {
       return guiParams.smaAntennasLabelYOffset;
     }
     return 0;

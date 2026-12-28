@@ -164,6 +164,11 @@ class PublishedSite(unittest.TestCase):
         for app_name in ("wordpress", "redmine"):
             # one decimal: the file's 0.03125 is written 3.13 on the page
             self.assertIn(f'to {100 * measured[app_name]["allowlist_plus_frozen"]["benign_fpr"]:.1f}', page)
+        quoted = r"""'([^']*)'|"([^"]*)\""""
+        shown = [" ".join(one or two for one, two in re.findall(quoted, lines))
+                 for lines in re.findall(r"\[([^\]]*)\]", labels)]
+        for compared in re.findall(r'layer\.displayName === "([^"]*)"', script):
+            self.assertIn(compared, shown)  # a renamed label must not lose its position offset
         for invented in ("aggregateRating", "PreOrder", '"@type": "Product"'):
             self.assertNotIn(invented, page)
         for old in ("0.35% FP", "2.07%", "0 / 94"):
