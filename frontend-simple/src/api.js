@@ -48,6 +48,16 @@ export const getLogs = async ({ verdict = '', source = '', limit = 200 } = {}) =
   return data;
 };
 
+/** One decision by id, or null when the log has no such row. */
+export const getDecision = async (id) => {
+  try {
+    return (await api.get('/decision', { params: { id } })).data;
+  } catch (error) {
+    if (error.response?.status === 404 || error.response?.status === 422) return null;
+    throw error;
+  }
+};
+
 export const review = async (id, mark) =>
   (await api.post('/logs/review', null, { params: mark ? { id, mark } : { id } })).data;
 

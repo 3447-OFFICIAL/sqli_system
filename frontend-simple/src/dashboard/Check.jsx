@@ -97,7 +97,11 @@ export default function Check() {
                   ))}
                 </div>
               )}
-              <p className="mt-4"><Link to={`/dashboard/decisions/${result.id}`} className="link text-sm">Open the logged decision</Link></p>
+              <p className="mt-4">
+                {result.id == null
+                  ? <span className="text-sm font-semibold text-warn">The decision log could not be written, so this check was not saved.</span>
+                  : <Link to={`/dashboard/decisions/${result.id}`} className="link text-sm">Open the logged decision</Link>}
+              </p>
             </>
           )}
         </section>

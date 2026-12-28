@@ -100,6 +100,10 @@ class Store:
             statement = statement.where(Decision.source == source)
         return self._read(statement)
 
+    def get(self, row_id):
+        rows = self._read(select(Decision.__table__).where(Decision.id == row_id))
+        return rows[0] if rows else None
+
     def after(self, last_id, limit=200):
         return self._read(select(Decision.__table__).where(Decision.id > last_id).order_by(Decision.id).limit(limit))
 

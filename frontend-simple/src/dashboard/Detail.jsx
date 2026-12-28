@@ -1,36 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { getLogs, review } from '../api';
+import { getDecision, review } from '../api';
 import { usePage } from '../hooks';
 import { errorMessage, kind, outcome, percent, sourceName } from '../state';
 import { Badge, Notice } from '../ui';
 import { PageHead, Skeleton } from './parts';
 
-/** There is no log-by-id route: look in the newest 500, with the list's filters first and then without. */
-async function find(id, filters) {
-  for (const query of filters.verdict || filters.source ? [filters, {}] : [{}]) {
-    const row = (await getLogs({ ...query, limit: 500 })).find((item) => item.id === id);
-    if (row) return row;
-  }
-  return null;
-}
-
 export default function Detail() {
   const { id } = useParams();
   const [params] = useSearchParams();
-  const verdict = params.get('verdict') ?? '';
-  const source = params.get('source') ?? '';
   usePage(`Decision ${id}`, 'One logged decision and its review.');
 
-  const key = `${id}|${verdict}|${source}`;
   const [found, setFound] = useState({ key: null });
   const [saving, setSaving] = useState({ state: 'idle' });
-  const load = useCallback(() => find(Number(id), { verdict, source })
-    .then((row) => setFound({ key, row }))
-    .catch((error) => setFound({ key, error })), [id, verdict, source, key]);
+  const load = useCallback(() => getDecision(id)
+    .then((row) => setFound({ key: id, row }))
+    .catch((error) => setFound({ key: id, error })), [id]);
   useEffect(() => { load(); }, [load]);
 
-  const current = found.key === key ? found : null;
+  const current = found.key === id ? found : null;
   const back = <Link to={`/dashboard/decisions${params.size ? `?${params}` : ''}`} className="link text-sm">Back to decisions</Link>;
 
   if (!current) return <><PageHead title={`Decision ${id}`}>{back}</PageHead><div className="panel"><Skeleton /></div></>;
@@ -52,8 +40,8 @@ export default function Detail() {
         <div className="panel p-6">
           <h2 className="text-lg sm:text-xl">This decision is not available here</h2>
           <p className="mt-2 max-w-[62ch] text-muted">
-            It is not among the newest 500 rows the console can load. It may be older than that, removed by retention, or
-            the number may be wrong.
+            The decision log has no row with this number. It may have been removed by retention, or the number may be
+            wrong.
           </p>
         </div>
       </>
@@ -66,7 +54,7 @@ export default function Detail() {
     setSaving({ state: 'saving' });
     try {
       const saved = await review(row.id, row.review ? null : 'false_positive');
-      setFound({ key, row: { ...row, review: saved.review } });
+      setFound({ key: id, row: { ...row, review: saved.review } });
       setSaving({ state: 'saved', text: saved.review ? 'Marked as a false positive.' : 'Mark removed.' });
     } catch (error) {
       setSaving({ state: 'failed', text: `Not saved. ${error.response?.status === 404 ? 'The decision no longer exists.' : errorMessage(error)}` });

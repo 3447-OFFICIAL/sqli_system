@@ -1,11 +1,14 @@
 """The guards as a caller meets them: over HTTP and over the MySQL wire. Run: python -m unittest tests.test_guards"""
 import asyncio
 import os
+import socket
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 
 from api import auth, main
 from semantiguard import events, proxy
@@ -53,6 +56,30 @@ class Http(unittest.TestCase):
         self.assertEqual(self.predict().status_code, 200)
         again = self.client.post("/predict", json={"query": "select 1"}, headers=self.headers)
         self.assertEqual(again.status_code, 429)
+
+    def test_text_that_is_not_valid_unicode_is_refused_not_a_crash(self):
+        lone = "\\ud800"  # as it arrives in JSON: half of a character
+        for body in (f'{{"query": "{lone}"}}', f'{{"query": "x", "endpoint": "{lone}"}}',
+                     f'{{"query": "x", "source_ip": "{lone}"}}', f'{{"query": "x", "source_ip": "{lone * 80}"}}'):
+            with self.subTest(body[:60]):
+                main.request_history.clear()
+                out = self.client.post("/predict", content=body,
+                                       headers={**self.headers, "Content-Type": "application/json"})
+                self.assertEqual(out.status_code, 422)
+
+    def test_a_verdict_is_still_given_when_the_decision_log_cannot_be_written(self):
+        with patch.object(main.store, "write", side_effect=OperationalError("insert", {}, Exception("locked"))):
+            with self.assertLogs("aegis.api", "ERROR"):
+                out = self.predict()
+        self.assertEqual(out.status_code, 200)
+        self.assertEqual((out.json()["id"], out.json()["prediction"]), (None, 0))
+
+    def test_one_decision_can_be_read_however_old_it_is(self):
+        row = self.predict(query="select 41").json()["id"]
+        out = self.client.get(f"/decision?id={row}", headers=self.headers)
+        self.assertEqual((out.status_code, out.json()["query"]), (200, "select 41"))
+        self.assertEqual(self.client.get("/decision?id=999", headers=self.headers).status_code, 404)
+        self.assertEqual(self.client.get(f"/decision?id={row}").status_code, 401)
 
 
 class Broken:
@@ -110,6 +137,22 @@ class Wire(unittest.TestCase):
             replies = asyncio.run(asyncio.wait_for(scenario(), 20))
         self.assertEqual(seen, ["select 1", "select 2"])
         self.assertEqual([reply[:1] for reply in replies], [b"\x00", b"\xff", b"\x00"])
+
+    def test_a_database_that_is_down_is_said_and_logged(self):
+        async def scenario():
+            with socket.socket() as free:
+                free.bind(("127.0.0.1", 0))
+                port = free.getsockname()[1]  # nothing listens here once it is closed
+            server = await proxy.serve(proxy.Guard(Broken()), ("127.0.0.1", 0), ("127.0.0.1", port))
+            reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname()[:2])
+            reply = (await proxy.read_packet(reader))[1]
+            writer.close()
+            server.close()
+            return reply
+
+        with self.assertLogs("semantiguard.proxy", "ERROR"):
+            reply = asyncio.run(asyncio.wait_for(scenario(), 20))
+        self.assertIn(b"cannot reach the database", reply)
 
 
 if __name__ == "__main__":

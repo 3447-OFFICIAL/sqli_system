@@ -43,6 +43,7 @@ needs <code>Authorization: Bearer &lt;token&gt;</code>; the live feed takes the 
 <tr><td><a href="#token"><code>POST /token</code></a></td><td>Log in, get a token</td></tr>
 <tr><td><a href="#predict"><code>POST /predict</code></a></td><td>Check a statement for SQL injection</td></tr>
 <tr><td><a href="#logs"><code>GET /logs</code></a></td><td>Read the decision log</td></tr>
+<tr><td><a href="#decision"><code>GET /decision</code></a></td><td>Read one decision</td></tr>
 <tr><td><a href="#review"><code>POST /logs/review</code></a></td><td>Mark a false positive</td></tr>
 <tr><td><a href="#endpoints"><code>GET /endpoints</code></a></td><td>Endpoint names the detector knows</td></tr>
 <tr><td><a href="#healthz"><code>GET /healthz</code></a></td><td>Health check</td></tr>
@@ -103,6 +104,11 @@ Rows expire after <code>AEGIS_RETENTION_DAYS</code> (default 30).</p>
 <code>verdict</code>, <code>prediction</code>, <code>blocked</code>, <code>decided_by</code>, <code>mode</code>,
 <code>probability</code>, <code>confidence</code>, <code>risk_level</code>, <code>attack_type</code>,
 <code>endpoint</code>, <code>source_ip</code>, <code>model_version</code>, <code>latency_ms</code>, <code>review</code>.</p>
+
+<h3 id="decision">GET /decision</h3>
+<p>One row of the decision log by <code>id</code>, however old it is, in the same shape as a <code>/logs</code> row.</p>
+<pre tabindex="0"><code>curl "http://localhost:8000/decision?id=42" -H "Authorization: Bearer $TOKEN"</code></pre>
+<p><code>404</code> no such row.</p>
 
 <h3 id="review">POST /logs/review</h3>
 <p>Query parameters, no body: <code>id</code> (required) and <code>mark</code> (<code>false_positive</code>; leave it out

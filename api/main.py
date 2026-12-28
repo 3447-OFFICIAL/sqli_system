@@ -10,11 +10,13 @@ import time
 from typing import Dict, List, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -60,6 +62,13 @@ async def security_headers(request: Request, call_next):
     if not (API_DOCS and request.url.path.startswith(("/docs", "/redoc"))):  # those two need their CDN
         response.headers.setdefault("Content-Security-Policy", SCRIPT_POLICY)
     return response
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, error: RequestValidationError):
+    """FastAPI's own answer repeats the input back, which fails to encode when the input is not valid Unicode."""
+    return JSONResponse(status_code=422, content={"detail": [
+        {key: item[key] for key in ("type", "loc", "msg")} for item in error.errors()]})
 
 
 predictor = None
@@ -188,7 +197,7 @@ class QueryRequest(BaseModel):
 
 
 class QueryResponse(BaseModel):
-    id: int
+    id: Optional[int]  # null: the verdict stands, but it could not be written to the decision log
     prediction: int
     confidence: float
     risk_level: str
@@ -243,6 +252,10 @@ def predict(req: QueryRequest, request: Request, current_user: dict = Depends(ge
     if now - request_history.get(client_key, 0) < RATE_LIMIT_SECONDS:
         raise HTTPException(status_code=429, detail="Too many requests. Rate limit active for security.")
     request_history[client_key] = now
+    try:  # JSON can carry half of a character, which neither the model nor the log can hold
+        f"{req.query}{req.endpoint}{req.source_ip}".encode("utf-8")
+    except UnicodeEncodeError:
+        raise HTTPException(status_code=422, detail="The text is not valid Unicode.")
     if len(req.query) > MAX_PAYLOAD_SIZE:
         raise HTTPException(status_code=413, detail="Payload too large. Potential Denial of Service attempt.")
     if not predictor:
@@ -267,11 +280,16 @@ def predict(req: QueryRequest, request: Request, current_user: dict = Depends(ge
     latency = 1000 * (time.perf_counter() - start)
 
     attack = result["prediction"]
-    [row_id] = store.write([dict(
+    record = dict(
         source="api", query=req.query, verdict=attack, blocked=bool(attack), decided_by=decided_by, mode="block",
         probability=result["confidence"] if attack else 1 - result["confidence"], confidence=result["confidence"],
         risk_level=result["risk_level"], attack_type=result.get("attack_type", "Normal"), endpoint=req.endpoint,
-        source_ip=req.source_ip or client_key, model_version=predictor.version, latency_ms=latency)])
+        source_ip=req.source_ip or client_key, model_version=predictor.version, latency_ms=latency)
+    try:
+        [row_id] = store.write([record])
+    except SQLAlchemyError:  # the caller asked for a verdict; a log that is locked or full must not withhold it
+        log.error("decision not recorded", exc_info=True)
+        row_id = None
     return {**result, "id": row_id, "decided_by": decided_by, "model_version": predictor.version,
             "latency_ms": latency}
 
@@ -280,6 +298,14 @@ def predict(req: QueryRequest, request: Request, current_user: dict = Depends(ge
 def get_logs(limit: int = 100, verdict: Optional[int] = None, source: Optional[str] = None,
              current_user: dict = Depends(get_current_user)):
     return store.latest(max(1, min(limit, 500)), verdict, source)
+
+
+@app.get("/decision")
+def get_decision(id: int, current_user: dict = Depends(get_current_user)):
+    row = store.get(id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="No such decision")
+    return row
 
 
 @app.post("/logs/review")
@@ -313,7 +339,7 @@ class Dashboard(StaticFiles):
     """The Sentinel Aegis site served directly as the frontend."""
 
     PAGES = re.compile(r"/(api-docs|privacy-policy|terms-of-service)(\.html)?|/")
-    NOT_PAGES = {"token", "predict", "logs", "endpoints", "healthz", "ws", "docs", "redoc", "openapi.json", "assets"}
+    NOT_PAGES = {"token", "predict", "logs", "decision", "endpoints", "healthz", "ws", "docs", "redoc", "openapi.json", "assets"}
 
     async def get_response(self, path, scope):
         # a page's links are relative, so "/api-docs/" must become "/api-docs" in the browser too
