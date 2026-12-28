@@ -85,16 +85,16 @@ def run_qa_suite():
                 
                 if expected_malicious and is_predicted_malicious:
                     metrics["TP"] += 1
-                    status = "✅ TP"
+                    status = "ok TP"
                 elif not expected_malicious and not is_predicted_malicious:
                     metrics["TN"] += 1
-                    status = "✅ TN"
+                    status = "ok TN"
                 elif not expected_malicious and is_predicted_malicious:
                     metrics["FP"] += 1
-                    status = "❌ FP (False Positive)"
+                    status = "WRONG FP (False Positive)"
                 elif expected_malicious and not is_predicted_malicious:
                     metrics["FN"] += 1
-                    status = "❌ FN (False Negative)"
+                    status = "WRONG FN (False Negative)"
                     
                 if payload in MUST and is_predicted_malicious != expected_malicious:
                     wrong.append(f"wrong verdict for {payload!r}")

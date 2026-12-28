@@ -27,18 +27,17 @@ def waf_intercept(query: str, token: str):
         if res.status_code == 200:
             data = res.json()
             if data["prediction"] == 1:
-                print(f"[❌] BLOCKED: Malicious intent detected! (Confidence: {data['confidence']:.2%})")
+                print(f"[x] BLOCKED: Malicious intent detected! (Confidence: {data['confidence']:.2%})")
                 print(f"     Risk Level: {data['risk_level']}")
                 return False
             else:
-                print(f"[✅] ALLOWED: Query is safe. (Confidence: {data['confidence']:.2%})")
+                print(f"[ok] ALLOWED: Query is safe. (Confidence: {data['confidence']:.2%})")
                 return True
         else:
             print(f"[?] WAF API Error: {res.status_code} - {res.text}")
     except Exception as e:
         print(f"[!] WAF Error: {e}")
-        
-    print(f"[WAF Proxy] Latency: {elapsed*1000:.2f} ms")
+
     return False
 
 if __name__ == "__main__":

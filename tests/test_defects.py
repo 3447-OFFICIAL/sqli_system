@@ -28,8 +28,9 @@ class Defects(unittest.TestCase):
 class Consoles(unittest.TestCase):
     def test_start_up_messages_survive_a_redirected_windows_console(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        with open(os.path.join(root, "model", "ensemble.py"), encoding="utf-8") as handle:
-            handle.read().encode("cp1252")  # an emoji here once stopped the older detector from starting
+        for script in ("model/ensemble.py", "waf/simulator.py", "tests/qa_suite.py"):
+            with self.subTest(script), open(os.path.join(root, script), encoding="utf-8") as handle:
+                handle.read().encode("cp1252")  # an emoji once stopped the older detector from starting
 
 
 if __name__ == "__main__":
