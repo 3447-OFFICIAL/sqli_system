@@ -1,4 +1,5 @@
 """Regression checks for the defects in docs/status_gap_analysis.md. Run: python -m unittest tests.test_defects"""
+import os
 import unittest
 
 from model.preprocessing import clean_query, extract_features
@@ -22,6 +23,13 @@ class Defects(unittest.TestCase):
         self.assertTrue(check("1 AND benchmark(100,md5(1))")["is_high_risk"])
         self.assertTrue(check("SELECT pg_sleep(5)")["is_high_risk"])
         self.assertIn("Tautological pattern (e.g. 1=1)", check("x' OR 1=1")["reasons"])
+
+
+class Consoles(unittest.TestCase):
+    def test_start_up_messages_survive_a_redirected_windows_console(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "model", "ensemble.py"), encoding="utf-8") as handle:
+            handle.read().encode("cp1252")  # an emoji here once stopped the older detector from starting
 
 
 if __name__ == "__main__":

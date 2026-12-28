@@ -52,7 +52,7 @@ class SQLiEnsemblePredictor:
                     if os.path.exists(model_path):
                         self.models[name] = joblib.load(model_path)
                 except Exception as e:
-                    print(f"⚠️ [AEGIS] Failed to load ML model {name}: {e}")
+                    print(f"[AEGIS] Failed to load ML model {name}: {e}")
             
             # Load DL Model
             try:
@@ -60,12 +60,12 @@ class SQLiEnsemblePredictor:
                 if HAS_TENSORFLOW and os.path.exists(dl_path):
                     self.dl_model = tf.keras.models.load_model(dl_path)
             except Exception as e:
-                print(f"⚠️ [AEGIS] Failed to load DL model (LSTM): {e}")
+                print(f"[AEGIS] Failed to load DL model (LSTM): {e}")
                 
-            print(f"🎯 [AEGIS] Neural Stats: {len(self.models)} ML loaded, DL {'Ready' if self.dl_model else 'Offline'}")
+            print(f"[AEGIS] Neural Stats: {len(self.models)} ML loaded, DL {'Ready' if self.dl_model else 'Offline'}")
             
         except Exception as e:
-            print(f"❌ [AEGIS] ERROR: Critical failure during model load: {e}")
+            print(f"[AEGIS] ERROR: Critical failure during model load: {e}")
 
     def predict(self, raw_query: str):
         cleaned = clean_query(raw_query)
