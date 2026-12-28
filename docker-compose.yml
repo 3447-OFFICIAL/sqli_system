@@ -12,6 +12,11 @@ services:
       - AEGIS_ADMIN_PASSWORD # unset: a new one is generated at each start and printed in this service's log
       - FORWARDED_ALLOW_IPS # the reverse proxy's address, so failed logins count per client, not per proxy
       - AEGIS_DETECTOR=${AEGIS_DETECTOR:-semantiguard}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      - AEGIS_RETENTION_DAYS=${AEGIS_RETENTION_DAYS:-30}
+      - RATE_LIMIT_SECONDS=${RATE_LIMIT_SECONDS:-1.0}
+      - MAX_PAYLOAD_SIZE=${MAX_PAYLOAD_SIZE:-2048}
+      - ACCESS_TOKEN_EXPIRE_MINUTES=${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
       - DATABASE_URL=${DATABASE_URL:-sqlite:////app/logs/decisions.db}
     volumes:
       # the trained model (~420 MB, not in git); the API refuses to start without it
