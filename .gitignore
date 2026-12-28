@@ -76,3 +76,8 @@ mcp.json
 
 # the site's own copies of third-party scripts keep their upstream dist/ and build/ folders
 !sentinel-aegis/assets/vendor/**
+
+# Local secrets
+.env
+.env.*
+!.env.example

@@ -1,3 +1,5 @@
+> **Historical (August 2026).** Kept for reference; much of it is out of date. Current state: [COMPLETION.md](COMPLETION.md).
+
 # 🛡️ Aegis Sentinel — Full Project Audit & Enterprise Roadmap
 
 > **Audit Date**: August 18, 2026 | **Model**: Claude Sonnet 4.6 (Thinking)  
