@@ -244,10 +244,13 @@ comparable with the tables above.
   flagged, 3.3 % of normal ones.
 * **Live captures with `SkeletonAllowList` + frozen SQL-SemantiGuard** (`python -m semantiguard.eval_allowlist`,
   80/20 split of distinct legitimate statements, raw numbers in `results/allowlist_eval.json`):
-  * **WordPress** (203 shapes): benign FPR **27.08 % → 0.35 %**, SQLMap recall **99.87 % → 99.87 %**,
-    **0 / 1,530** SQLMap and **0 / 93** AI-written bypasses, **99.31 %** benign fast-path coverage.
-  * **Redmine** (957 shapes): benign FPR **20.25 % → 2.07 %**, SQLMap recall **83.93 % → 83.93 %**,
-    **0 / 1,195** SQLMap and **0 / 94** AI-written bypasses, **95.87 %** benign fast-path coverage.
+  * Rerun on 2026-12-28, after later changes to how shapes are read (the earlier figures of 0.35 % and 2.07 % false
+    positives with no bypasses no longer reproduce):
+  * **WordPress** (211 shapes): benign FPR **27.08 % → 3.13 %**, SQLMap recall **99.87 % → 99.87 %**,
+    **0 / 1,530** SQLMap and **1 / 93** AI-written bypasses, **95.49 %** benign fast-path coverage.
+  * **Redmine** (1,202 shapes): benign FPR **20.25 % → 6.61 %**, SQLMap recall **83.93 % → 83.93 %**,
+    **0 / 1,195** SQLMap and **1 / 94** AI-written bypasses, **90.91 %** benign fast-path coverage.
+  * In both bypasses the attack text stayed inside a correctly escaped string, so it changed nothing in the query.
 * **Proxy latency** (RTX 5090 Laptop, one client, one query at a time): median 14.4 ms, p99 23.2 ms per
   statement. Model scoring alone on CPU: median 16.9 ms.
 
