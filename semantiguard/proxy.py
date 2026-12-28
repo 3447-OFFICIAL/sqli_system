@@ -186,8 +186,10 @@ def rules_verdict(query):
 # Only character sets this proxy reads the way MySQL does: under gbk or sjis a quote can hide inside a character.
 SESSION_STATEMENT = re.compile(
     r"""\s*(?:begin|start\s+transaction|commit|rollback
-    |set\s+names\s+(['"]?)(?:utf8mb4|utf8mb3|utf8|ascii)\1(?:\s+collate\s+(?:utf8|ascii)\w*)?
-    |select\s+@@version(?:_comment)?(?:\s+limit\s+1)?)\s*(?:;\s*)?""", re.IGNORECASE | re.ASCII | re.VERBOSE)
+    |set\s+names\s+(['"]?)(?:utf8mb4|utf8mb3|utf8|ascii)\1(?:\s+collate\s+(['"]?)(?:utf8|ascii)\w*\2)?
+    |set\s+(?:@@session\.)?autocommit\s*=\s*(?:0|1|on|off)
+    |select\s+@@(?:version(?:_comment)?(?:\s+limit\s+1)?|sql_mode|lower_case_table_names|transaction_isolation))
+    \s*(?:;\s*)?""", re.IGNORECASE | re.ASCII | re.VERBOSE)
 
 
 def session_statement(query):

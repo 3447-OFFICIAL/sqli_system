@@ -132,6 +132,18 @@ class ProxyRules(unittest.TestCase):
             proxy.touches_server_files(text)
         self.assertLess(time.perf_counter() - start, 0.5)
 
+    def test_what_common_drivers_send_on_connect_passes(self):
+        guard = proxy.Guard(Broken())
+        for text in ("SET NAMES 'utf8mb4' COLLATE 'utf8mb4_0900_ai_ci'", "SET @@session.autocommit = OFF",
+                     "SET @@session.autocommit = ON", "SELECT @@sql_mode", "SELECT @@lower_case_table_names",
+                     "SELECT @@transaction_isolation"):
+            with self.subTest(text):
+                self.assertEqual(asyncio.run(guard.blocks(text)), (False, "session statement"))
+        for text in ("SET @@global.autocommit = OFF", "SELECT @@secure_file_priv", "SELECT @@sql_mode, user()",
+                     "SET @@session.autocommit = (select 1)"):
+            with self.subTest(text):
+                self.assertTrue(asyncio.run(guard.blocks(text))[0])
+
 
 if __name__ == "__main__":
     unittest.main()
