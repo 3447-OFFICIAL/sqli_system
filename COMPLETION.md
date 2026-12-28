@@ -35,7 +35,7 @@ changed, Blocked. 6. `/predict` keeps storing text as typed: unchanged.
 | B10 | P1 | Ensemble crashes on a redirected Windows console | Fixed | Loaded with cp1252 output |
 | B11 | P1 | Two effective dates | Fixed | Unit test |
 | B12 | P1 | Smoke test checks no verdicts | Fixed: asserts 401, 413, 429 and five clear verdicts | Run against a local `ensemble`; not run in CI |
-| B13 | P1 | No rollback or backup steps | Documented | Backup command run in a container; restore and rollback not run |
+| B13 | P1 | No rollback or backup steps | Documented | Backup and restore rehearsed with Compose; rollback not run |
 | B14 | P1 | Dependency advisories | **Partly**: torch 2.13.0, pip and setuptools updated; `lightgbm` and `pillow` have no fixed release | Identical scores on 1,018 statements; pip-audit |
 | B15 | P2 | Dead links, 404 shows home page, GSAP warnings, unlabeled field | **Partly**: all fixed except 24 GSAP console warnings | Browser |
 | B16 | P2 | No robots.txt | Fixed (no sitemap: domain unknown) | Live request |
@@ -79,8 +79,24 @@ changed, Blocked. 6. `/predict` keeps storing text as typed: unchanged.
 7. Retrain per application to get block mode usable?
 8. `.vercelignore` and `sentinel-aegis/vercel.json`: commit or delete?
 
-Not checked: strict mode with a real allow-list, prepared statements, Redis sessions, concurrent clients, restore
-and rollback, deploy, Firefox and Safari, an accessibility scan, and the training scripts.
+Not checked: strict mode with a real allow-list, prepared statements, Redis sessions, concurrent clients, rollback,
+deploy, Firefox and Safari, an accessibility scan, and the training scripts.
+
+## Rechecked after the fixes
+
+Rows not listed were not rerun; their status is the audit's.
+
+| ID | Result after fix | Last checked (commit) |
+|---|---|---|
+| A2 | Pass: 422 for invalid Unicode, verdict with a locked database (live API) | d15e748 |
+| P1 | Pass on the 13 probes: 12 refused, 1 was invalid SQL (MySQL 8) | 5b1b48a |
+| P2 | **Fail**: 5 of 24 ordinary statements refused in block mode | 5b1b48a |
+| P6, P9 | Pass (MySQL 8) | 5b1b48a |
+| D3 | Pass: opens by id; a missing id says so (Chromium) | d15e748 |
+| S1, S3, S4, S5 | Pass on the checks that failed; 24 GSAP warnings remain on the site | d15e748 |
+| R2 | Partly: `ensemble` starts without the model (Docker); the default detector does not | d15e748 |
+| R5 | Pass | 09d04f2 |
+| R7 | Pass: image builds, runs as `aegis`; backup and restore rehearsed with Compose | bf9aae8 |
 
 ## Ledger at audit (73 rows: Pass 37, Fail 11, Not checked 25)
 
