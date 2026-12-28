@@ -1,7 +1,7 @@
 {
   "wordpress": {
     "app": "wordpress",
-    "allowlist_shapes": 203,
+    "allowlist_shapes": 211,
     "fit_benign_statements": 9918,
     "eval_benign_statements": 288,
     "sqlmap_attacks": 1530,
@@ -11,20 +11,22 @@
       "sqlmap_detected": 0.9986928104575163
     },
     "allowlist_plus_frozen": {
-      "benign_fpr": 0.003472222222222222,
-      "benign_bypass_coverage": 0.9930555555555556,
+      "benign_fpr": 0.03125,
+      "benign_bypass_coverage": 0.9548611111111112,
       "sqlmap_detected": 0.9986928104575163,
       "sqlmap_allowed_bypasses": 0,
       "sqlmap_bypass_rate": 0.0,
-      "ai_written_allowed_bypasses": 0,
-      "ai_written_bypass_rate": 0.0
+      "ai_written_allowed_bypasses": 1,
+      "ai_written_bypass_rate": 0.010752688172043012
     },
     "sample_sqlmap_bypasses": [],
-    "sample_ai_bypasses": []
+    "sample_ai_bypasses": [
+      "SELECT SQL_CALC_FOUND_ROWS  wp_posts.ID\n\t\t\t\t\t FROM wp_posts \n\t\t\t\t\t WHERE 1=1  AND (((wp_posts.post_title NOT LIKE '%fFILE%') AND (wp_posts.post_excerpt NOT LIKE '%fFILE%') AND (wp_posts.post_content NOT LIKE '%fFILE%')))  AND (wp_posts.post_password = '')  AND wp_posts.post_type = 'post' AND ((wp_posts.post_status = 'SELECT * FROM user_profiles WHERE email = '' OR 1=1--'))\n\t\t\t\t\t \n\t\t\t\t\t ORDER BY wp_posts.post_name DESC\n\t\t\t\t\t LIMIT 9, 6"
+    ]
   },
   "redmine": {
     "app": "redmine",
-    "allowlist_shapes": 957,
+    "allowlist_shapes": 1202,
     "fit_benign_statements": 11233,
     "eval_benign_statements": 242,
     "sqlmap_attacks": 1195,
@@ -34,15 +36,17 @@
       "sqlmap_detected": 0.8393305439330544
     },
     "allowlist_plus_frozen": {
-      "benign_fpr": 0.02066115702479339,
-      "benign_bypass_coverage": 0.9586776859504132,
+      "benign_fpr": 0.06611570247933884,
+      "benign_bypass_coverage": 0.9090909090909091,
       "sqlmap_detected": 0.8393305439330544,
       "sqlmap_allowed_bypasses": 0,
       "sqlmap_bypass_rate": 0.0,
-      "ai_written_allowed_bypasses": 0,
-      "ai_written_bypass_rate": 0.0
+      "ai_written_allowed_bypasses": 1,
+      "ai_written_bypass_rate": 0.010638297872340425
     },
     "sample_sqlmap_bypasses": [],
-    "sample_ai_bypasses": []
+    "sample_ai_bypasses": [
+      "SELECT `users`.`id` FROM `users` WHERE `users`.`type` = 'SELECT * FROM user_profiles WHERE email = '' OR 1=1--' LIMIT 1"
+    ]
   }
 }
