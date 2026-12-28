@@ -1,6 +1,6 @@
 # Completion record
 
-## Final report (2026-12-28, code at `bdeb3a8`)
+## Final report (2026-12-28, code at `3c35310`)
 
 **Verdict: not ready** to block traffic for a real application, or to publish the site as it stands. Observe mode,
 the API and the console work on everything checked. Nothing has been pushed or deployed.
@@ -134,7 +134,7 @@ changed, Blocked. 6. `/predict` keeps storing text as typed: unchanged.
 6. Should `/predict` keep storing text as typed?
 7. Retrain per application to get block mode usable?
 8. `.vercelignore` and `sentinel-aegis/vercel.json`: commit or delete?
-9. No device exists (your answer). Replace the device pictures and 3D model, or label them as illustrations?
+9. No device exists (your answer). Replace the device pictures and 3D model, or label them as illustrations? The handheld picture's screen reads "NEOCONDA v2.2.1" and "NeoAI", which looks like another product's branding: check you may use it.
 
 ## Ledger (73 rows)
 
