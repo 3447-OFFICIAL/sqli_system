@@ -91,6 +91,20 @@ The demo's rows are bundled examples (`src/demo/fixtures.js`), and the figures o
 
 ## 🚀 Getting Started
 
+### Before you start: the model
+The served model, SQL-SemantiGuard (~420 MB), **is private: it is not in this repository and there is no download.**
+A fresh clone therefore starts in one of two ways:
+
+* **You have the model:** copy it to `data/models/semantiguard`, or point `AEGIS_MODEL_DIR` at it.
+* **You do not:** set `AEGIS_DETECTOR=ensemble` to run the older, weaker detector in `saved_models/`. It downloads
+  its text encoder on first start. The MySQL proxy needs SQL-SemantiGuard and cannot use it.
+
+```powershell
+$env:AEGIS_DETECTOR = "ensemble"   # Linux/macOS: export AEGIS_DETECTOR=ensemble
+```
+
+What was checked, and what is still open, is recorded in [COMPLETION.md](COMPLETION.md).
+
 ### ⚡ Quick Start (Windows)
 The fastest way to launch the entire tactical stack is via the bootstrapper:
 ```powershell
