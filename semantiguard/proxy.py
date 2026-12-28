@@ -34,7 +34,6 @@ import numpy as np
 from model.validation import StructuralIntegrityCheck
 
 from .context import ContextTracker
-from .events import LITERAL
 from .manifest import MODEL_DIR, ROOT, verify
 from .rules import signature_scores
 
@@ -196,13 +195,13 @@ def session_statement(query):
 
 
 # The models let LOAD_FILE through, and an application has no reason to use the database server's own files.
-SERVER_FILES = re.compile(r"\bload_file\s*\(|\binto\s+(?:out|dump)file\b", re.IGNORECASE)
-RUNS_AS_CODE = re.compile(r"/\*M?!\d*(.*?)\*/", re.DOTALL)  # MySQL executes what is inside these comments
+# The words are refused wherever they appear, strings and comments included: working out where MySQL thinks a
+# comment or string ends is how this check would be got round.
+SERVER_FILES = re.compile(r"(?<![a-z_$])(?:load_file|outfile|dumpfile)(?![a-z0-9_$])", re.IGNORECASE)
 
 
 def touches_server_files(query):
-    code = LITERAL.sub(lambda m: m["name"] or " ", RUNS_AS_CODE.sub(r" \1 ", query))
-    return bool(SERVER_FILES.search(code.replace("`", "")))
+    return bool(SERVER_FILES.search(query))
 
 
 class Guard:

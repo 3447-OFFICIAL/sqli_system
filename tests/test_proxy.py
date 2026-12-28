@@ -116,11 +116,21 @@ class ProxyRules(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(asyncio.run(guard.blocks(text)), (True, "file access"))
 
-    def test_the_words_inside_a_string_or_comment_are_left_to_the_model(self):
-        for text in ("select * from docs where body = 'how load_file() works'", "select 1 -- into outfile",
-                     "select load_file from uploads", "insert into outfiles values (1)"):
+    def test_no_quoting_or_comment_trick_hides_them(self):
+        for text in ("select '/*!', load_file('/etc/passwd'), '*/'", "select /*!99999 ' */ load_file('x') -- '",
+                     "select 1.5e1into outfile 'x'", "select 1 into/*a*/outfile 'x'", "select 'a\\' , load_file(1) -- '",
+                     "select /*!50000load_file*/('x')", "select load_file # y\n ('x')"):
+            with self.subTest(text):
+                self.assertTrue(proxy.touches_server_files(text))
+
+    def test_longer_names_are_left_to_the_model_and_the_check_stays_quick(self):
+        for text in ("insert into outfiles values (1)", "select my_load_file, load_files from uploads"):
             with self.subTest(text):
                 self.assertFalse(proxy.touches_server_files(text))
+        start = time.perf_counter()
+        for text in ("/*!" * 20000, "load_fil" * 8000, "/*!" + "1" * 60000):
+            proxy.touches_server_files(text)
+        self.assertLess(time.perf_counter() - start, 0.5)
 
 
 if __name__ == "__main__":

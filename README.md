@@ -51,6 +51,7 @@ passed without the model (not in `--strict`).
 
 | Behaviour | Default | Option |
 | :--- | :--- | :--- |
+| Statements naming `load_file`, `outfile` or `dumpfile`, even inside a string | refused without the model | not an option |
 | Multi-statement queries (`a; b`) | off in block mode, on in observe | `--allow-multi-statements` |
 | Refuse shapes not learned in advance | off | `--strict --allowlist file.json` |
 | Cost cap per statement (SQL-BERT windows) | 300 on GPU, 64 on CPU | `--max-windows` |
