@@ -1,6 +1,6 @@
 # Completion record
 
-## Final report (2026-12-28, code at `3c35310`)
+## Final report (2026-12-28, code at `bdd71b8`)
 
 **Verdict: not ready** to block traffic for a real application, or to publish the site as it stands. Observe mode,
 the API and the console work on everything checked. Nothing has been pushed or deployed.
@@ -44,11 +44,12 @@ the API and the console work on everything checked. Nothing has been pushed or d
 * The home page advertised a physical device that does not exist. **Copy rewritten** to describe the software
   (2026-12-28): labels, headings, search and social text, and the structured data, which also claimed a 5-star
   rating from one review and a pre-order.
-* **Still shows a device:** the 3D exploded model, the handheld picture and the social share image. The layout
-  was kept, so no pictures were replaced.
+* Both 3D device models are **replaced** by an inspection stack built in code (`inspectionStack.js`): six layers,
+  one per label. The hero no longer plays a terminal clip that showed a wireless attack tool.
+* **Still shows a device:** the handheld picture, the screen videos drawn over it and the social share image.
 
 ### Commands run
-`python -m unittest discover -s tests -p "test_*.py"` (168 pass), `npm run lint`, `npm test` (17 pass), `npm audit`
+`python -m unittest discover -s tests -p "test_*.py"` (169 pass), `npm run lint`, `npm test` (17 pass), `npm audit`
 (0), five guard mutations (all caught), `semantiguard.proxy` against MySQL 8 with PyMySQL, mysql-connector,
 SQLAlchemy and the `mysql` client, `semantiguard.manifest|data|gate|csic|eval_allowlist|report|e2e`,
 `waf/simulator.py`, `docker compose` build, backup, restore and rollback, axe-core on every page.
@@ -134,7 +135,7 @@ changed, Blocked. 6. `/predict` keeps storing text as typed: unchanged.
 6. Should `/predict` keep storing text as typed?
 7. Retrain per application to get block mode usable?
 8. `.vercelignore` and `sentinel-aegis/vercel.json`: commit or delete?
-9. No device exists (your answer). Replace the device pictures and 3D model, or label them as illustrations? The handheld picture's screen reads "NEOCONDA v2.2.1" and "NeoAI", which looks like another product's branding: check you may use it.
+9. No device exists (your answer). Replace the handheld picture, its videos and the share image with console screenshots? `Explode_model.glb` (38 MB) and `sentinel-hero.glb` are now unused: delete them? The handheld picture's screen reads "NEOCONDA v2.2.1" and "NeoAI", which looks like another product's branding: check you may use it.
 
 ## Ledger (73 rows)
 
