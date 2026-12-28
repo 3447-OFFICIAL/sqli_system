@@ -1,6 +1,7 @@
 """Serving the site. Run: python -m unittest tests.test_pages"""
 import asyncio
 import os
+import re
 import tempfile
 import unittest
 
@@ -103,6 +104,25 @@ class ApiDocs(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         for path in [*app.openapi()["paths"], "/ws/alerts"]:
             self.assertIn(path, page.text)
+
+
+@unittest.skipUnless(os.path.isfile(os.path.join(SITE, "index.html")), "the site is not in this checkout")
+class PublishedSite(unittest.TestCase):
+    """What the public pages may not do: collect input, call other hosts, or link nowhere."""
+
+    def pages(self):
+        for name in ("index.html", "api-docs.html", "privacy-policy.html", "terms-of-service.html"):
+            with open(os.path.join(SITE, name), encoding="utf-8") as handle:
+                yield name, handle.read()
+
+    def test_no_form_no_third_party_fonts_no_dead_links_one_effective_date(self):
+        for name, page in self.pages():
+            with self.subTest(name):
+                self.assertNotIn("<form", page)
+                self.assertNotIn("fonts.googleapis.com", page)
+                self.assertNotIn("fonts.gstatic.com", page)
+                self.assertNotIn('href="#"', page)
+                self.assertLessEqual(len(re.findall(r"effective date", page, re.I)), 1)
 
 
 if __name__ == "__main__":
