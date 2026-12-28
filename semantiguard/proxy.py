@@ -443,7 +443,13 @@ async def serve(guard, listen, server):
     async def handle(client_reader, client_writer):
         server_writer = None
         try:
-            server_reader, server_writer = await asyncio.open_connection(*server)
+            try:
+                server_reader, server_writer = await asyncio.open_connection(*server)
+            except OSError as error:  # refused, unresolved or timed out: say so on both sides
+                log.error("cannot reach the database at %s:%s: %s", *server, error)
+                client_writer.write(error_packet(0, "SemantiGuard: cannot reach the database"))
+                await client_writer.drain()
+                return
             header, greeting = await read_packet(server_reader)
             client_writer.write(header + restrict_greeting(greeting, guard.multi_statements))
 
