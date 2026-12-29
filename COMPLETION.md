@@ -135,7 +135,7 @@ changed, Blocked. 6. `/predict` keeps storing text as typed: unchanged.
 6. Should `/predict` keep storing text as typed?
 7. Retrain per application to get block mode usable?
 8. `.vercelignore` and `sentinel-aegis/vercel.json`: commit or delete?
-9. No device exists (your answer). Replace the handheld picture, its videos and the share image with console screenshots? `Explode_model.glb` (38 MB) and `sentinel-hero.glb` are now unused: delete them? The handheld picture's screen reads "NEOCONDA v2.2.1" and "NeoAI", which looks like another product's branding: check you may use it.
+9. No device exists (your answer). **Decided by you, 2026-12-29: leave the handheld picture, its videos and the share image as they are.** Still open: `Explode_model.glb` (38 MB) and `sentinel-hero.glb` are now unused: delete them? The handheld picture's screen reads "NEOCONDA v2.2.1" and "NeoAI", which looks like another product's branding: check you may use it.
 
 ## Ledger (73 rows)
 
